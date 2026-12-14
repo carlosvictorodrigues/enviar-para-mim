@@ -22,32 +22,53 @@ Envie textos, imagens e arquivos entre o iPhone e um PC Windows. Abra o históri
 
 O [Tailscale mantém a VPN ativa por padrão](https://tailscale.com/docs/features/client/ios-vpn-on-demand) enquanto estiver ligado. Se você tiver regras personalizadas, confira **Perfil → VPN On Demand** e use **Always** em Wi-Fi e Cellular para conexão contínua. Não abra portas no roteador. Não use Funnel.
 
-## Atualizar os atalhos do iPhone
+## Atalhos e menu Compartilhar
 
-No Windows, abra **Enviar para mim → Configurar iPhone**. Há duas seções com os QR codes privados. Mantenha o dedo sobre o link na câmera para copiá-lo com o início `http://`. No iPhone, toque nos três pontinhos de cada atalho para editar. Preserve os gestos já configurados.
+No PC, abra **Configurar iPhone**. Leia o primeiro QR com a câmera e abra o painel no Safari. A janela de configuração permite **Copiar envio** e **Copiar recebimento** e abrir o app Atalhos. Copie um endereço de cada vez e cole na ação **URL** correspondente. A configuração rápida é de uso único e expira em 10 minutos. Para reabrir, gere outro QR no PC. Os links individuais dos atalhos continuam funcionando. Mantenha-os em segredo.
 
-### Três toques para receber do PC
+### Enviar ao PC com dois toques ou pelo menu Compartilhar
 
-1. Em **Receber do PC**, substitua o endereço da ação **URL** pelo link do QR da seção **Três toques**. O novo caminho contém `/c/`. O antigo, com `/r/`, continua restrito ao último texto enviado pelo PC.
-2. Mantenha **Obter Conteúdo de URL** em **GET**. Remova a ação amarela **Obter Texto**.
-3. Na ação **Copiar para Área de Transferência**, escolha a variável **Conteúdos do URL** da ação verde. Mantenha o tipo original.
-4. Faça uma captura no PC, toque em ▶ no iPhone e autorize a conexão. Cole no Notas.
+Se os dois toques já funcionam, mantenha o endereço, o método e o gesto. Edite o atalho original em **Atalhos → …**.
 
-### Dois toques para enviar ao PC
+1. Toque no botão **ⓘ** e ative **Mostrar ao Compartilhar**. No bloco **Receber**, mantenha qualquer tipo de entrada.
+2. Na linha sobre falta de entrada, toque em **Continuar → Obter Área de Transferência**. Essa opção mantém os dois toques.
+3. Confira as ações **URL** com o endereço de envio `/s/` e **Obter Conteúdo de URL** em **POST → Formulário**. Use **Adicionar novo campo → Arquivo** com a chave `item`.
+4. Como valor de `item`, escolha **Entrada do Atalho**. Depois remova a antiga ação avulsa **Obter Área de Transferência**. Mantenha a opção do passo 2.
+5. Em Fotos ou Arquivos, selecione um item e toque em **Compartilhar → Enviar ao PC**. Autorize a conexão. Cole no PC com **Ctrl + V**. Copie outra mensagem e teste o toque duplo. A representação de fotos e documentos depende do aplicativo de origem.
 
-1. Mantenha **Obter Área de Transferência**, **URL** com o link de envio `/s/` e **Obter Conteúdo de URL** com **POST**.
-2. Mude **Pedir Corpo** de **JSON** para **Formulário**. Apague o campo antigo se ainda aparecer. Escolha **Adicionar novo campo → Arquivo**.
-3. Digite `item` em minúsculas na chave. Para o valor escolha a variável **Área de Transferência** da primeira ação. Use esse mesmo campo para texto, imagem e documento.
-4. Copie uma foto e toque em ▶. Autorize o envio e cole no Paint. Repita com um texto e um documento.
+A Apple documenta [Mostrar ao Compartilhar](https://support.apple.com/pt-br/guide/shortcuts/apd163eb9f95/9.0/ios/26) e [a entrada quando não há conteúdo compartilhado](https://support.apple.com/en-euro/guide/shortcuts/apd8195f96d6/ios).
 
-Na primeira configuração, crie os dois atalhos com essas ações e associe cada um em **Ajustes → Acessibilidade → Toque → Tocar Atrás**. Mantenha o Tailscale conectado e o receptor aberto na bandeja.
+### Receber do PC com três toques
+
+1. Use **URL** com o link de recebimento `/c/`. O endereço antigo com `/r/` continua restrito ao último texto enviado.
+2. Use **Obter Conteúdo de URL** em **GET**. Apague a ação amarela **Obter Texto** se houver.
+3. Em **Copiar para Área de Transferência**, escolha a variável verde **Conteúdos do URL**.
+4. Faça uma captura no PC, execute o atalho e cole no Notas. No primeiro uso, autorize a conexão.
+
+Na primeira configuração, associe cada atalho em **Ajustes → Acessibilidade → Toque → Tocar Atrás**. Ao editar os atalhos existentes, mantenha as associações.
+
+## Usar o mesmo par de gestos para dois PCs
+
+Instale esta versão nos dois computadores. Deixe o Tailscale ativo na mesma conta. Escolha como principal o PC do endereço já salvo no iPhone. Ele precisa estar ligado, conectado e com o receptor aberto, mesmo quando o outro PC for o destino. O pareamento é opcional e independente do Drive.
+
+1. No notebook, abra **Preferências → Usar como segundo PC**. Escolha o desktop e clique em **Gerar código**.
+2. No desktop, abra **Preferências → Escolher automaticamente**. Selecione o notebook, digite os oito dígitos em até cinco minutos e clique em **Parear**.
+3. Use os gestos normalmente. Para conferir, copie textos diferentes em cada PC e teste o toque triplo depois de usar cada um.
+
+O principal consulta a atividade de teclado e mouse do segundo PC pelo Tailscale quando o atalho é usado. Entre PCs desbloqueados, vence o mais recente. Em empate de até 250 ms, prevalece o principal. Se o outro estiver bloqueado, offline ou não responder à consulta, o principal desbloqueado atende. Se ambos estiverem bloqueados, o modo automático recusa o pedido. Depois de começar a transferência, o receptor nunca reenvia para outro PC. Essa escolha se aplica aos atalhos de envio e recebimento atuais, inclusive pelo menu Compartilhar. O painel segue vinculado ao endereço aberto.
+
+Pareie apenas PCs pessoais de confiança. O pareamento autoriza o principal a ler e substituir a área de transferência do segundo PC desbloqueado. A chave de pareamento fica protegida pelo Windows em cada máquina. Para revogar o acesso, escolha **Somente este PC** no segundo computador. Repita no principal para desligar a consulta.
+
+## Limpeza do histórico
+
+Em **Preferências → Limpeza automática**, escolha 7, 30 ou 90 dias. Confira a quantidade de itens que já atingiram esse prazo e confirme. A regra vale para itens antigos e futuros. A primeira verificação ocorre no próximo ciclo e as seguintes a cada hora enquanto o aplicativo estiver aberto. A limpeza começa desligada e a configuração é local. Exclusões são sincronizadas pelo Drive, inclusive com computadores que têm a limpeza desligada. Se configurar dois prazos, o mais curto pode remover os itens antes. Os arquivos originais fora das pastas administradas pelo aplicativo permanecem intactos.
 
 ## Acesso e privacidade
 
 - O toque triplo lê a área de transferência atual do Windows sob demanda, sem gravá-la no histórico do aplicativo. O link é específico do dispositivo iOS. Evite usar o gesto com senhas copiadas. Para bloquear a leitura, desmarque **Permitir toque triplo** no menu do ícone. O PC bloqueado também impede a leitura.
-- Só envie conteúdo que pretende guardar. Textos ficam no histórico, inclusive no Drive quando configurado. O Drive recebe os itens sem criptografia adicional do aplicativo. O histórico não expira automaticamente. Excluir na interface propaga a exclusão aos outros PCs sincronizados. A lixeira e as versões do Drive podem reter cópias.
+- Só envie conteúdo que pretende guardar. Textos ficam no histórico, inclusive no Drive quando configurado. O Drive recebe os itens sem criptografia adicional do aplicativo. Por padrão, o histórico não expira. Excluir na interface propaga a exclusão aos outros PCs sincronizados. A lixeira e as versões do Drive podem reter cópias.
 - O aplicativo aceita apenas envios explícitos. O atalho depende da função de cópia do programa ativo. Alguns editores copiam a linha inteira se nada estiver selecionado, por isso selecione o trecho antes de enviar. O conteúdo enviado com dois toques substitui a área de transferência do Windows. Não abra arquivos desconhecidos. Para conteúdo sensível, considere também o histórico da área de transferência do Windows.
-- A interface local usa a porta 41854 em loopback. O acesso remoto usa [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) na porta 41853, com HTTP dentro do túnel criptografado do Tailscale. O aplicativo confere o endereço de origem de dispositivos iOS da mesma conta e chaves privadas distintas para painel, envio e recebimento. A URL de cada atalho contém uma chave. Não envie URLs, QR codes ou capturas da configuração a outras pessoas.
+- A interface local usa a porta 41854 em loopback. O acesso remoto usa [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) na porta 41853, com HTTP dentro do túnel criptografado do Tailscale. O aplicativo confere o endereço de origem de dispositivos iOS e de computadores pareados da mesma conta e chaves privadas distintas para painel, envio e recebimento. A URL de cada atalho contém uma chave. Não envie URLs, QR codes ou capturas da configuração a outras pessoas.
 - Para invalidar todos os QR codes, encerre o aplicativo e renomeie `%LOCALAPPDATA%\EnviarParaMim\acesso.bin` antes de reabri-lo. Os códigos são protegidos no Windows com DPAPI. O navegador mantém a chave do painel no armazenamento local do site.
 - Os arquivos recebidos com dois toques também ficam em uma cópia local para permitir colar no Windows. Imagens de até 40 megapixels em formatos compatíveis ficam disponíveis para colar em editores. As demais ficam disponíveis como arquivo. O limite por texto é de 1 MiB. Os arquivos dependem do espaço disponível, da rede e da memória do navegador ao baixar. Para arquivos muito grandes, prefira [Taildrop](https://tailscale.com/docs/features/taildrop) ou o Drive. Se o PC estiver desligado, salve o arquivo diretamente no Drive fora da pasta gerenciada ou use o painel de um PC ligado.
 

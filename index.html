@@ -93,6 +93,18 @@ iframe{width:100%;height:calc(91vh - 70px);height:calc(91dvh - 70px);border:0;di
 #viewer{width:fit-content;max-width:96vw;padding:0 8px 8px}
 #viewer img{display:block;max-width:92vw;max-height:80dvh;object-fit:contain;margin:auto}
 #viewer button{margin-left:auto;display:flex}
+#prefs{margin-left:auto;min-height:28px;font-size:14px}
+.settings{width:min(480px,94vw)}
+.settings section{padding:18px 22px;border-bottom:1px solid var(--line)}
+.settings h3{margin:0;font-size:17px}
+.settings p,.settings label{display:block;font-size:15px;color:var(--muted);margin:6px 0 10px}
+.settings select,.settings input{font:inherit;border:1px solid var(--line);border-radius:9px;background:white;color:var(--ink);width:100%;padding:10px;margin:5px 0}
+.settings button:not(.close){background:var(--pale);padding:9px 14px;min-height:44px}
+.settings a{font-weight:600;color:var(--link);display:inline-block;padding:10px 0}
+.settings .feedback{margin:9px 0 0;color:var(--ink);overflow-wrap:anywhere}
+.settings output{display:block;font-size:24px;font-weight:600;letter-spacing:3px;color:var(--link)}
+.settings textarea{display:block;width:100%;resize:none;border:1px solid var(--line);border-radius:8px;margin:8px 0}
+.settings .feedback:empty{display:none}
 </style>
 </head>
 <body>
@@ -121,7 +133,7 @@ iframe{width:100%;height:calc(91vh - 70px);height:calc(91dvh - 70px);border:0;di
 </div>
 <button id="setup" hidden><svg><use href="#phone"/></svg>Configurar<span class="optional">iPhone</span></button>
 </div>
-<div class="notice"><span id="state" class="off">Conectando…</span><span id="drive" hidden><svg><use href="#cloud"/></svg><span></span></span></div>
+<div class="notice"><span id="state" class="off">Conectando…</span><span id="drive" hidden><svg><use href="#cloud"/></svg><span></span></span><button id="prefs" hidden>Preferências</button></div>
 <p id="errors" role="alert" hidden></p>
 <div id="composer">
 <textarea id="message" placeholder="Cole texto ou imagem" aria-label="Texto ou imagem"></textarea>
@@ -152,6 +164,36 @@ iframe{width:100%;height:calc(91vh - 70px);height:calc(91dvh - 70px);border:0;di
 <div id="transfer" role="status" hidden><div></div><progress></progress></div>
 <dialog id="viewer"><button onclick="this.parentNode.close()">Fechar<svg><use href="#close"/></svg></button><img alt="Imagem ampliada"></dialog>
 <dialog id="pair"><div class="bar"><h2>Configurar iPhone</h2><button id="dismiss">Fechar<svg><use href="#close"/></svg></button></div><iframe sandbox title="Instruções para o iPhone"></iframe></dialog>
+<dialog id="options" class="settings" aria-labelledby="prefsTitle">
+<div class="bar"><h2 id="prefsTitle">Preferências</h2><button class="close" onclick="this.closest('dialog').close()">Fechar</button></div>
+<section id="pcs"><h3>Computador dos gestos</h3>
+<p>Os dois e três toques usam este PC por padrão.</p>
+<select id="role" aria-label="Função deste computador">
+<option value="off">Somente este PC</option>
+<option value="auto">Escolher automaticamente</option>
+<option value="receive">Usar como segundo PC</option></select>
+<div id="linkPC" hidden>
+<label>Outro computador<select id="peer"></select></label>
+<p id="roleHelp"></p>
+<label id="codeLabel">Código do segundo PC<input id="digits" autocomplete="off" inputmode="numeric" maxlength="8" placeholder="8 dígitos"></label>
+<output id="code"></output></div>
+<button id="connect">Salvar escolha</button>
+<p class="feedback" id="pcResult" role="status"></p>
+</section>
+<section><h3>Limpeza automática</h3>
+<p>As exclusões afetam também o Drive e os PCs sincronizados. Cada PC pode ter seu próprio prazo.</p>
+<select id="days" aria-label="Prazo do histórico"><option value="0">Desligada neste PC</option><option value="7">Após 7 dias</option><option value="30">Após 30 dias</option><option value="90">Após 90 dias</option></select>
+<p id="count"></p><button id="saveDays">Salvar prazo</button>
+<p class="feedback" id="daysResult" role="status"></p></section></dialog>
+<dialog id="links" class="settings" aria-labelledby="linksTitle">
+<div class="bar"><h2 id="linksTitle">Atalhos do iPhone</h2><button class="close" onclick="this.closest('dialog').close()">Fechar</button></div>
+<section><h3>Enviar ao PC</h3><p>Dois toques ou Compartilhar. Cole o link na ação URL. Use POST, Formulário, Arquivo e a chave <b>item</b>.</p>
+<button id="linkSend">Copiar envio</button></section>
+<section><h3>Receber do PC</h3><p>Três toques. Cole o link na ação URL. Use GET e copie o resultado diretamente para a área de transferência.</p>
+<button id="linkRead">Copiar recebimento</button></section>
+<section><p id="linkMsg" role="status">Copie um link por vez. Mantenha os endereços em segredo.</p>
+<textarea id="address" aria-label="Endereço privado" rows="3" readonly hidden></textarea>
+<a href="shortcuts://">Abrir Atalhos</a></section></dialog>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -328,7 +370,8 @@ async function poll(){
   const response=await call('/api?rev='+revision);if(response.status===204)return;const data=await response.json();revision=data.revision||'';
   if(local!==data.local){rows.forEach(release);rows.clear();list.replaceChildren()}
   local=data.local;active=true;
-  $('setup').hidden=!local;
+  $('setup').hidden=!local;$('prefs').hidden=!local;
+  if(!local&&params.has('pair')){const code=params.get('pair');params.delete('pair');openLinks(code)}
   $('state').classList.toggle('off',local&&!data.remote);
   $('state').textContent=local?data.device:''+data.device;
   $('drive').hidden=false;$('drive').querySelector('span').textContent=data.drive?'Drive':'Só neste computador';
@@ -341,6 +384,87 @@ async function poll(){
   else error('Confira se o computador e o Tailscale estão ligados. Tentando reconectar…');
  }finally{polling=false;controls();if(again){again=false;poll()}}
 }
+async function openLinks(code){
+ const box=$('links'), field=$('address'), msg=$('linkMsg');
+ try{
+  const links=await (await call('/links','POST',code)).json();
+  const deadline=Date.now()+links.seconds*1000;
+  const timer=setTimeout(()=>box.close(),links.seconds*1000);
+  function copy(value){
+   if(Date.now()>=deadline){box.close();return}
+   field.value=value;field.hidden=false;field.focus();field.select();field.setSelectionRange(0,value.length);
+   let ok=false;try{ok=document.execCommand('copy')}catch{}
+   if(ok){field.value='';field.hidden=true}
+   msg.textContent=ok?'Link copiado. Cole na ação URL do atalho.':'Toque na seleção e escolha Copiar.';
+  }
+  $('linkSend').onclick=()=>copy(links.send);
+  $('linkRead').onclick=()=>copy(links.read);
+  box.onclose=()=>{clearTimeout(timer);box.onclose=null;field.value='';field.hidden=true;$('linkRead').onclick=$('linkSend').onclick=null};
+  box.showModal();
+ }catch{toast('Para configurar os atalhos, reabra Configurar iPhone no PC e escaneie o novo QR.')}
+}
+let settings;
+function daysPreview(){
+ const n=$('days').value;
+ $('count').textContent=+n?'Itens que já atingiram o prazo neste histórico: '+settings.counts[n]+'. O prazo vale para itens existentes e futuros.':'Este PC manterá os itens até que sejam excluídos.';
+ $('daysResult').textContent='';$('saveDays').disabled=+n===settings.days;
+}
+function pcForm(){
+ const role=$('role').value,auto=role==='auto',other=$('peer').value,b=settings.bridge;
+ const same=b.mode===role&&b.peer===other;
+ $('linkPC').hidden=role==='off';$('codeLabel').hidden=!auto;
+ $('digits').value='';$('code').textContent=role==='receive'&&same?b.code:'';
+ $('roleHelp').textContent=auto?'Use no PC do endereço salvo no iPhone. Ele precisa ficar ligado. O PC desbloqueado usado por último recebe os gestos. Digite o código gerado no segundo PC.':'No notebook, selecione o PC do iPhone e gere um código. Digite-o no outro PC em até 5 minutos. O pareamento permite que aquele PC leia e substitua sua área de transferência com o notebook desbloqueado.';
+ $('connect').textContent=auto?'Parear':role==='off'?'Usar só este PC':'Gerar código';
+ $('connect').disabled=role==='off'?b.mode==='off':!other||!!$('code').textContent;
+ $('pcResult').textContent=same&&b.paired?'Pareado. Para desfazer, escolha Somente este PC.':role!=='off'&&!other?'Nenhum outro Windows nesta conta do Tailscale.':'';
+}
+function showPC(b){
+ settings.bridge=b;$('pcs').hidden=!b;if(!b)return;
+ $('role').value=b.mode;$('peer').replaceChildren();
+ for(const pc of b.computers)$('peer').add(new Option(pc.name+(pc.online?'':' (offline)'),pc.id));
+ if(b.peer)$('peer').value=b.peer;
+ pcForm();
+}
+let pairingCheck=false;
+setInterval(async()=>{
+ if(pairingCheck||!$('options').open||!$('code').textContent||document.hidden)return;
+ pairingCheck=true;
+ const previous=settings.bridge;
+ try{
+  const fresh=(await (await call('/options')).json()).bridge;
+  if(fresh&&!fresh.code&&settings.bridge===previous&&$('code').textContent){
+   showPC(fresh);
+   if(!fresh.paired)$('pcResult').textContent='Código expirado ou bloqueado. Gere outro para continuar.';
+  }
+ }catch{}finally{pairingCheck=false}
+},2000);
+$('prefs').onclick=async()=>{
+ try{settings=await (await call('/options')).json();$('days').value=settings.days;daysPreview();showPC(settings.bridge);$('options').showModal()}catch(e){problem(e)}
+};
+$('days').onchange=daysPreview;$('role').onchange=$('peer').onchange=pcForm;
+$('saveDays').onclick=async()=>{
+ const days=+$('days').value;
+ if(days&&!confirm('Apagar itens com '+days+' dias ou mais, inclusive no Drive e nos PCs sincronizados? A limpeza começará agora e continuará automaticamente.'))return;
+ $('saveDays').disabled=true;
+ try{
+  const saved=await (await call('/options','POST',JSON.stringify({days,confirmed:true}))).json();
+  settings.days=saved.days;settings.counts=saved.counts;daysPreview();
+  $('daysResult').textContent=days?'Prazo salvo.':'Limpeza desligada neste PC.';
+ }catch{$('saveDays').disabled=false;$('daysResult').textContent='Não foi possível salvar o prazo.'}
+};
+$('connect').onclick=async()=>{
+ const mode=$('role').value,peer=$('peer').value,code=$('digits').value.trim();
+ if(mode==='auto'&&!/^[0-9]{8}$/.test(code)){$('pcResult').textContent='Digite os 8 dígitos do outro PC.';return}
+ $('connect').disabled=true;
+ try{
+  const current=(await (await call('/options')).json()).bridge;
+  if(current.paired&&!confirm('Desfazer o pareamento atual deste PC e aplicar a nova escolha?')){showPC(current);return}
+  const b=await (await call('/options','POST',JSON.stringify({mode,peer,code}))).json();
+  showPC(b);
+  if(mode==='off')$('pcResult').textContent='Os gestos usam apenas este PC.';
+ }catch{$('connect').disabled=false;$('pcResult').textContent='Confira o código, o computador escolhido e o Tailscale nos dois PCs.'}
+};
 $('setup').onclick=async()=>{
  try{const doc=await (await call('/setup')).text();pair.querySelector('iframe').srcdoc=doc;pair.showModal()}catch(e){problem(e)}
 };

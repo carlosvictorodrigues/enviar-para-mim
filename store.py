@@ -6,6 +6,9 @@ import time
 import uuid
 
 LIMIT = 1024 * 1024
+RETENTION_DAYS = (0, 7, 30, 90)
+DAY_MS = 86_400_000
+MIN_TIME_MS = 946_684_800_000  # Ano 2000. Rejeita datas nulas ou em segundos.
 VALID = re.compile("[a-f0-9]{32}")
 RESERVED = re.compile(r"^(CON|PRN|AUX|NUL|COM[0-9¹²³]|LPT[0-9¹²³])(\s*\.|$)", re.IGNORECASE)
 
@@ -33,6 +36,12 @@ def checked(path, base):
         and not path.is_symlink()
         and not path.is_junction()
     )
+
+
+def retention_value(days):
+    if type(days) is not int or days not in RETENTION_DAYS:
+        raise ValueError("Prazo de limpeza inválido.")
+    return days
 
 
 def load_record(d, base):
@@ -75,7 +84,58 @@ class Store:
         self.online = False
         self.lock = threading.RLock()
         self.wake = threading.Event()
+        self._policy = root.parent / "retencao.json"
+        self._next_expiry = 0
+        self.retention_days = 0
+        try:
+            if checked(self._policy, root.parent):
+                value = json.loads(self._policy.read_text(encoding="utf8"))
+                self.retention_days = retention_value(value)
+        except (OSError, ValueError):
+            pass
         self.read(root)
+
+    def set_retention(self, days):
+        retention_value(days)
+        with self.lock:
+            write(self._policy, days)
+            self.retention_days = days
+            self._next_expiry = 0
+            self.version += 1
+        self.wake.set()
+
+    def _expired(self, days):
+        if not retention_value(days):
+            return []
+        cutoff = time.time_ns() // 1_000_000 - days * DAY_MS
+        with self.lock:
+            return [
+                (key, r, d)
+                for key, (r, d) in self.items.items()
+                if type(r["time"]) is int and MIN_TIME_MS <= r["time"] <= cutoff
+            ]
+
+    def expired_count(self, days):
+        return len(self._expired(days))
+
+    def expire(self):
+        days = self.retention_days
+        count = 0
+        for key, record, directory in self._expired(days):
+            try:
+                # O Drive pode ter mudado desde a leitura do histórico.
+                if load_record(directory, directory.parent) != record:
+                    continue
+                with self.lock:
+                    if self.retention_days != days:
+                        break
+                    if self.items.get(key) != (record, directory):
+                        continue
+                    self.delete(key)
+                    count += 1
+            except (OSError, ValueError, TypeError):
+                continue
+        return count
 
     def read(self, base):
         for d in base.iterdir():
@@ -143,14 +203,37 @@ class Store:
             raise KeyError(key)
         return r, path
 
+    def _remove_copy(self, record):
+        if record["kind"] != "file":
+            return
+        copies = self.root.parent / "copias"
+        folder = copies / record["id"]
+        file = folder / record["name"]
+        if (
+            checked(copies, self.root.parent)
+            and checked(folder, copies)
+            and checked(file, folder)
+            and file.is_file()
+            and file.stat().st_size == record["size"]
+        ):
+            file.unlink(missing_ok=True)
+            try:
+                folder.rmdir()
+            except OSError:
+                pass
+
     def delete(self, key):
         with self.lock:
             if key not in self.items:
                 raise KeyError(key)
+            d = self.root / key
+            d.mkdir(exist_ok=True)
+            if not checked(d, self.root) or not checked(d / "excluido", d):
+                raise ValueError()
+            self._remove_copy(self.items[key][0])
+            (d / "excluido").touch()
             self.items.pop(key)
             self.version += 1
-        (self.root / key).mkdir(exist_ok=True)
-        (self.root / key / "excluido").touch()
         self.wake.set()
 
     @staticmethod
@@ -160,15 +243,23 @@ class Store:
         p = d / "item.json"
         if p.exists() and checked(p, d):
             r = json.loads(p.read_text(encoding="utf8"))
+            if not isinstance(r, dict) or r.get("id") != d.name:
+                return
             name = r.get("name")
-            if name and isinstance(name, str) and name == filename(name):
+            if r.get("kind") == "file" and isinstance(name, str) and name == filename(name):
                 f = d / "arquivo" / name
-                if checked(f, d):
+                if (
+                    checked(f.parent, d)
+                    and checked(f, f.parent)
+                    and f.is_file()
+                    and f.stat().st_size == r.get("size")
+                ):
                     f.unlink(missing_ok=True)
             p.unlink()
         for folder in [d / "arquivo", d]:
             try:
-                folder.rmdir()
+                if checked(folder, folder.parent):
+                    folder.rmdir()
             except OSError:
                 pass
 
@@ -229,14 +320,22 @@ class Store:
         gone = [k for k, d in imported if (d / "excluido").exists()]
         with self.lock:
             for k in gone:
-                self.items.pop(k, None)
-                self.version += 1
+                if k in self.items:
+                    self._remove_copy(self.items[k][0])
+                    self.items.pop(k)
+                    self.version += 1
         self.online = True
 
     def worker(self):
         while True:
             try:
                 self.sync()
+                with self.lock:
+                    due = self.retention_days and time.monotonic() >= self._next_expiry
+                    if due:
+                        self._next_expiry = time.monotonic() + 3600
+                if due:
+                    self.expire()
             except Exception:
                 self.online = False
             self.wake.wait(5)

@@ -1,29 +1,38 @@
 <!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 body{margin:0;color:#142e55;font:16px/1.5 "Segoe UI",sans-serif;padding:6px 24px 32px}h2,h3{line-height:1.2;letter-spacing:-.4px}h2{font-size:23px}p{margin:9px 0}section{display:flex;align-items:center;gap:26px;padding:10px 0 22px;border-bottom:1px solid #dae5f3}figure{margin:0}figcaption{text-align:center}img{width:clamp(180px,26vw,248px);image-rendering:pixelated}small{display:block;padding-top:20px;color:#395376}b{color:#114cb7}li{margin:7px 0}ol{padding-left:22px}summary{cursor:pointer;color:#114cb7;font-weight:bold;padding:14px 0} @media(max-width:610px){section{flex-direction:column-reverse;gap:0;align-items:flex-start}img{width:220px}}
+details{border-bottom:1px solid #dae5f3}details section{border:0}
+section>div{min-width:0}img{max-width:100%}body{overflow-wrap:anywhere}
+section>:first-child{flex:none;max-width:100%}
+summary:focus-visible{outline:2px solid #114cb7;outline-offset:2px}
 </style>
 <section><img src="@panel@" alt="QR para o painel privado"><div>
-<h2>Abra no iPhone</h2>
-<p>Com o Tailscale conectado, aponte a câmera para este QR e abra o painel no Safari. Copie uma mensagem no WhatsApp, cole no painel e toque em <b>Enviar</b>.</p>
-<p>No PC, abra o Bloco de Notas e use <b>Ctrl + V</b>. Teste também uma foto ou PDF.</p>
-<p>Salve o painel nos Favoritos do Safari. O PC precisa estar ligado e com o aplicativo aberto.</p></div></section>
-<details><summary>Dois toques para enviar ao PC</summary>
-<section><img src="@push@" alt="Endereço privado de envio"><div>
-<p>Se o envio de texto já funciona, mantenha o endereço e siga os passos 3 e 4.</p>
-<ol><li>No app <b>Atalhos</b>, edite <b>Enviar ao PC</b>. A primeira ação deve ser <b>Obter Área de Transferência</b>.</li>
-<li>Na ação <b>URL</b>, use o link deste QR com <b>/s/</b>. Para copiar um link novo, aponte a câmera e mantenha o dedo sobre o link.</li>
-<li>Expanda <b>Obter Conteúdo de URL</b>. Mantenha <b>POST</b>. Em <b>Pedir Corpo</b>, escolha <b>Formulário</b>. Remova o campo antigo se aparecer. Toque em <b>Adicionar novo campo → Arquivo</b>.</li>
-<li>Digite <b>item</b> na chave. No valor, escolha a variável <b>Área de Transferência</b> da primeira ação.</li></ol>
-<p>Copie algo no iPhone, execute uma vez com ▶ e autorize o envio ao seu PC. Cole com <b>Ctrl + V</b>. Para um arquivo, cole numa pasta.</p>
+<h2>Abra o painel no iPhone</h2>
+<p>Com o Tailscale conectado nos dois aparelhos, escaneie este QR e abra o painel no Safari. Salve nos Favoritos para acessar o histórico.</p>
+<p>Use <b>Copiar envio</b> e <b>Copiar recebimento</b> para colar um endereço de cada vez no app Atalhos. O acesso aos botões dura 10 minutos. Se expirar, reabra esta tela e escaneie o novo QR.</p>
+<p>Se os dois toques já funcionam, use a primeira seção abaixo para ativar o menu Compartilhar.</p></div></section>
+<details><summary>Usar Compartilhar e dois toques para enviar ao PC</summary>
+<section><figure><img src="@push@" alt="QR alternativo do endereço de envio"><figcaption>Envio · /s/</figcaption></figure><div>
+<ol>
+<li>No app <b>Atalhos</b>, toque em <b>…</b> no atalho <b>Enviar ao PC</b>. Para criar um novo, toque em <b>+</b> e dê esse nome.</li>
+<li>Toque em <b>ⓘ</b> para abrir Detalhes. Ative <b>Mostrar ao Compartilhar</b> e confirme.</li>
+<li>No novo bloco <b>Receber</b>, aceite qualquer tipo. Na linha sobre falta de entrada, toque em <b>Continuar → Obter Área de Transferência</b>. Isso mantém os dois toques.</li>
+<li>Se já tem o campo <b>item</b>, mantenha a URL e vá ao passo 5. Caso contrário, use a ação <b>URL</b> com o link de <b>Copiar envio</b>. Em <b>Obter Conteúdo de URL → POST → Pedir Corpo</b>, escolha <b>Formulário</b>. Remova o campo antigo se houver. Toque em <b>Adicionar novo campo → Arquivo</b> e digite <b>item</b> na chave.</li>
+<li>No valor de <b>item</b>, selecione a variável <b>Entrada do Atalho</b>. Agora remova apenas a ação avulsa <b>Obter Área de Transferência</b>, se existir.</li>
+</ol>
+<p>No Fotos, escolha uma foto e toque em <b>Compartilhar → Enviar ao PC</b>. Autorize e cole no Paint com <b>Ctrl + V</b>. Depois, copie um texto e teste os dois toques.</p>
 </div></section></details>
 <details><summary>Três toques para receber do PC</summary>
 <section><div>@live@</div><div>
-<p>Use o novo link com <b>/c/</b>. O endereço antigo com <b>/r/</b> só devolve texto do histórico.</p>
-<ol><li>Aponte a câmera para este QR, mantenha o dedo sobre o link e escolha <b>Copiar Link</b>.</li>
-<li>No app <b>Atalhos</b>, edite <b>Receber do PC</b>. Cole o endereço completo na ação <b>URL</b>. Confira o início <b>http://</b>.</li>
-<li>Mantenha <b>Obter Conteúdo de URL</b> com <b>GET</b>. Apague a ação amarela <b>Obter Texto</b>.</li>
+<ol><li>No painel do iPhone, toque em <b>Copiar recebimento</b>. O endereço com <b>/c/</b> substitui o antigo com <b>/r/</b>, limitado a texto.</li>
+<li>No app <b>Atalhos</b>, crie ou edite <b>Receber do PC</b>. Cole o endereço completo na ação <b>URL</b>.</li>
+<li>Use <b>Obter Conteúdo de URL</b> com <b>GET</b>. Apague a ação amarela <b>Obter Texto</b> se existir.</li>
 <li>Em <b>Copiar para Área de Transferência</b>, escolha a variável verde <b>Conteúdos do URL</b> da ação anterior.</li></ol>
 <p>Com o PC desbloqueado, faça uma captura com <b>Win + Shift + S</b>. Execute o atalho com ▶, autorize e cole no Notas. Para documentos, use uma pasta do app Arquivos.</p>
 </div></section></details>
-<small>Se já usava os gestos, eles continuam associados aos mesmos atalhos. Na primeira configuração, escolha cada atalho em Ajustes → Acessibilidade → Toque → Tocar Atrás.</small>
-<small>Mantenha os códigos e links em segredo. O toque triplo acessa o que está copiado no PC naquele momento. Para desativar, desmarque “Permitir toque triplo” no ícone do Windows. Os envios ao PC ficam no histórico e no Drive quando configurado.</small></html>
+<details><summary>Associar os gestos pela primeira vez</summary>
+<p>No iPhone, abra <b>Ajustes → Acessibilidade → Toque → Tocar Atrás</b>.</p>
+<p><b>Toque Duplo</b> → Enviar ao PC<br><b>Toque Triplo</b> → Receber do PC</p>
+<p>Se apenas editou os atalhos, os gestos continuam associados.</p></details>
+<small>Também é possível copiar cada endereço pelo QR da respectiva seção. Na câmera, mantenha o dedo sobre o link e escolha Copiar Link. Confira se começa com <b>http://</b>. Mantenha o PC ligado com o aplicativo em execução.</small>
+<small>Mantenha códigos e links em segredo. Antes dos dois toques, copie outro conteúdo para evitar enviar o link ao histórico e ao Drive. O toque triplo lê o que estiver copiado no PC. Para desativar, desmarque “Permitir toque triplo” no ícone do Windows.</small></html>

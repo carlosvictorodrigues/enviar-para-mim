@@ -2,10 +2,12 @@ import asyncio
 import base64
 import hmac
 import io
+import re
 import secrets
 import shutil
 import socket
 import tempfile
+import time
 import urllib.parse
 from pathlib import Path
 
@@ -47,6 +49,9 @@ class Service:
         self.paused = home / "pausado"
         self.reading = asyncio.Lock()
         self.active = 0
+        self.bridge = None
+        self.ticket = ""
+        self.deadline = 0
 
         self.app = web.Application(middlewares=[self.guard], client_max_size=LIMIT * 6 + 4096)
         self.app.add_routes(
@@ -54,6 +59,10 @@ class Service:
                 web.get("/", self.index),
                 web.get("/api", self.api),
                 web.get("/setup", self.setup),
+                web.post("/links", self.links),
+                web.get("/options", self.options),
+                web.post("/options", self.options),
+                web.post("/bridge/{op}", self.bridge_request),
                 web.post("/text", self.text),
                 web.post("/s/{key}", self.shortcut),
                 web.get("/r/{key}", self.receive),
@@ -82,7 +91,17 @@ class Service:
         host = req.headers.get("Host", "").lower()
         peer = req.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
         local = host == LOCAL and "X-Forwarded-For" not in req.headers
-        if not local and not (self.remote and host == self.remote and peer in self.phones):
+        bridge = req.path.startswith("/bridge/")
+        if bridge and (
+            local
+            or not self.bridge
+            or not self.bridge.authorized_host(peer)
+            or req.headers.get("Origin")
+        ):
+            return error(403, "Computador não autorizado.")
+        if not local and not (
+            self.remote and host == self.remote and (bridge or peer in self.phones)
+        ):
             return error(403, "Aparelho não autorizado.")
         req[IS_LOCAL] = local
         if req.headers.get("Origin") not in (None, "http://" + host):
@@ -104,15 +123,30 @@ class Service:
                 self.keys["push" if req.path.startswith("/s/") else "pull"],
             ):
                 return error(403, "Atalho inválido.")
-        elif req.path != "/" and not eq(
-            req.headers.get("Authorization", ""),
-            "Bearer " + self.keys["local" if local else "mobile"],
+        elif (
+            not bridge
+            and req.path != "/"
+            and not eq(
+                req.headers.get("Authorization", ""),
+                "Bearer " + self.keys["local" if local else "mobile"],
+            )
         ):
             return error(401, "Abra o painel pelo ícone no Windows ou escaneie o QR de novo.")
-        if not local and (req.path == "/setup" or req.path.startswith("/copy/")):
+        if not local and (req.path in ("/setup", "/options") or req.path.startswith("/copy/")):
             return error(403, "Abra no computador.")
         try:
-            resp = await handler(req)
+            resp = None
+            if (
+                self.bridge
+                and not local
+                and (
+                    (req.method == "GET" and req.path.startswith("/c/"))
+                    or (req.method == "POST" and req.path.startswith("/s/"))
+                )
+            ):
+                resp = await self.bridge.forward(req, self.phones[peer], req.method == "GET")
+            if resp is None:
+                resp = await handler(req)
         except PermissionError:
             return error(403, "Conteúdo protegido ou sessão bloqueada.")
         except KeyError:
@@ -154,6 +188,49 @@ class Service:
             }
         )
 
+    async def bridge_request(self, req):
+        ip = req.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
+        return await self.bridge.receive(self, req, ip)
+
+    async def options(self, req):
+        if req.method == "POST":
+            data = await req.json()
+            if not isinstance(data, dict):
+                raise web.HTTPBadRequest()
+            if "mode" in data and self.bridge:
+                return await self.bridge.configure(data)
+            days = data.get("days")
+            if data.get("confirmed") is not True:
+                raise web.HTTPBadRequest()
+            await asyncio.to_thread(self.store.set_retention, days)
+        return web.json_response(
+            {
+                "days": self.store.retention_days,
+                "counts": {str(n): self.store.expired_count(n) for n in (7, 30, 90)},
+                "bridge": self.bridge.info() if self.bridge else None,
+            }
+        )
+
+    async def links(self, req):
+        peer = req.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
+        code = await req.text()
+        if (
+            req[IS_LOCAL]
+            or not self.ticket
+            or not eq(code, self.ticket)
+            or time.monotonic() >= self.deadline
+        ):
+            raise web.HTTPForbidden()
+        self.ticket = ""
+        url = "http://" + self.remote
+        return web.json_response(
+            {
+                "seconds": max(1, int(self.deadline - time.monotonic())),
+                "send": url + "/s/" + self.keys["push"],
+                "read": url + "/c/" + self.live_key(self.phones[peer]),
+            }
+        )
+
     async def setup(self, req):
         if not self.remote or not self.phones:
             return web.Response(
@@ -162,8 +239,10 @@ class Service:
             )
         html = (ASSETS / "setup.html").read_text(encoding="utf8")
         url = "http://" + self.remote
+        self.ticket = secrets.token_urlsafe(18)
+        self.deadline = time.monotonic() + 600
         for name, value in [
-            ("panel", url + "/#k=" + self.keys["mobile"]),
+            ("panel", url + "/#k=" + self.keys["mobile"] + "&pair=" + self.ticket),
             ("push", url + "/s/" + self.keys["push"]),
         ]:
             html = html.replace("@" + name + "@", qr(value))
@@ -179,9 +258,17 @@ class Service:
         html = html.replace("@live@", codes)
         return web.Response(text=html, content_type="text/html")
 
+    @staticmethod
+    def check_link(value):
+        # Evita salvar no Drive o endereço privado que acabou de ser copiado no iPhone.
+        if re.search(r"https?://[^/\s]+:41853/(?:[scr]/|#k=)[A-Za-z0-9_-]{32,}", value, re.I):
+            raise web.HTTPBadRequest()
+
     async def send_text(self, local, value):
         if not isinstance(value, str):
             raise ValueError()
+        if not local:
+            self.check_link(value)
         self.store.add(self.device if local else "iPhone", text=value)
         if not local:
             try:
@@ -222,6 +309,15 @@ class Service:
                     return await self.send_text(False, items[0][0])
                 if any(path is None for _, path in items) or not self.copy_files:
                     raise ValueError()
+                for name, path in items:
+                    if path.stat().st_size <= 4096 and Path(name).suffix.lower() in (
+                        "",
+                        ".url",
+                        ".txt",
+                        ".webloc",
+                        ".text",
+                    ):
+                        self.check_link(path.read_bytes().decode("utf-8", errors="ignore"))
                 paths = []
                 for name, path in items:
                     key = await asyncio.to_thread(
@@ -316,11 +412,6 @@ class Service:
     async def delete(self, req):
         key = req.match_info["id"]
         await asyncio.to_thread(self.store.delete, key)
-        d = self.home / "copias" / key
-        if d.is_dir():
-            for p in d.iterdir():
-                if p.is_file():
-                    p.unlink()
         return web.json_response(OK)
 
     async def start(self):

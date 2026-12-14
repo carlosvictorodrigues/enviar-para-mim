@@ -22,9 +22,10 @@ import win32gui
 import win32job
 from PIL import Image, ImageDraw, ImageGrab
 
+from bridge import Bridge, Computer
 from core import LOCAL, PORT, Service
 from selection import selected_text
-from winclip import copy_files, open_clip, read_clip
+from winclip import copy_files, idle_ms, open_clip, read_clip
 
 TITLE = "Enviar para mim"
 HOME = Path(os.environ["LOCALAPPDATA"]) / "EnviarParaMim"
@@ -180,7 +181,23 @@ def net_status():
         if p.get("UserID") == me["UserID"] and p.get("OS") == "iOS"
         for addr in p["TailscaleIPs"]
     }
-    return me["DNSName"].rstrip(".").lower() + ":" + str(PORT), ios
+    pcs = {}
+    for p in (data.get("Peer") or {}).values():
+        if (
+            p.get("UserID") != me["UserID"]
+            or p.get("OS", "").lower() != "windows"
+            or not p.get("DNSName")
+            or not p.get("ID")
+        ):
+            continue
+        ips = tuple(p["TailscaleIPs"])
+        ip = next((ip for ip in ips if ":" not in ip), None)
+        if ip:
+            name = p["DNSName"].rstrip(".").lower()
+            pcs[p["ID"]] = Computer(
+                name.split(".")[0], f"{name}:{PORT}", f"{ip}:{PORT}", ips, bool(p.get("Online"))
+            )
+    return me["DNSName"].rstrip(".").lower() + ":" + str(PORT), ios, pcs
 
 
 def network(s, stop):
@@ -192,7 +209,7 @@ def network(s, stop):
     try:
         while not stop.is_set():
             try:
-                host, phones = net_status()
+                host, phones, pcs = net_status()
                 if child is None or child.poll() is not None:
                     child = subprocess.Popen(
                         [TS, "serve", "--http=" + str(PORT), "http://" + LOCAL],
@@ -203,6 +220,8 @@ def network(s, stop):
                     )
                     win32job.AssignProcessToJobObject(job, int(child._handle))
                     stop.wait(0.6)
+                if s.bridge:
+                    s.bridge.peers = pcs
                 s.phones = phones
                 s.remote = host if child.poll() is None else ""
             except Exception:
@@ -268,6 +287,12 @@ def main():
             pass
 
     s = Service(HOME, drive(), auth, copy, notify, read_clip, copy_files)
+    s.bridge = Bridge(
+        HOME,
+        idle_ms,
+        lambda data: win32crypt.CryptProtectData(data, None, None, None, None, 1),
+        lambda data: win32crypt.CryptUnprotectData(data, None, None, None, 1)[1],
+    )
     loop.run_until_complete(s.start())
     launch(loop.run_forever)
     launch(s.store.worker)

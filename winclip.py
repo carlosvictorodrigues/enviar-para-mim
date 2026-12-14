@@ -64,6 +64,20 @@ def unlocked():
         user.CloseDesktop(wt.HANDLE(h))
 
 
+class LastInput(ctypes.Structure):
+    _fields_ = [("cbSize", wt.UINT), ("dwTime", wt.DWORD)]
+
+
+def idle_ms():
+    if not unlocked():
+        return None
+    info = LastInput()
+    info.cbSize = ctypes.sizeof(info)
+    if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(info)):
+        return None
+    return (ctypes.windll.kernel32.GetTickCount() - info.dwTime) & 0xFFFFFFFF
+
+
 def safe_files(names):
     files = []
     for name in names:

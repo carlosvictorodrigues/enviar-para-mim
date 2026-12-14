@@ -24,7 +24,19 @@ O [Tailscale mantém a VPN ativa por padrão](https://tailscale.com/docs/feature
 
 ## Atalhos e menu Compartilhar
 
-No PC, abra **Configurar iPhone**. Leia o primeiro QR com a câmera e abra o painel no Safari. A janela de configuração permite **Copiar envio** e **Copiar recebimento** e abrir o app Atalhos. Copie um endereço de cada vez e cole na ação **URL** correspondente. A configuração rápida é de uso único e expira em 10 minutos. Para reabrir, gere outro QR no PC. Os links individuais dos atalhos continuam funcionando. Mantenha-os em segredo.
+### Instalar pelo QR
+
+1. Com o PC desbloqueado, abra **Configurar iPhone** e leia o primeiro QR no Safari.
+2. Toque em **Instalar EPM Enviar**. Abra o arquivo em Downloads e escolha **Adicionar Atalho**. Volte à mesma aba e repita com **EPM Receber**. Preserve os nomes. Se já instalou os dois, pule esta etapa.
+3. Toque em **Configurar meus computadores**. O Safari abre [EPM Receber com um endereço temporário](https://support.apple.com/pt-br/guide/shortcuts/apd624386f42/9.0/ios/26). Confira o nome do seu PC antes de confirmar. Autorize o acesso solicitado. O código vale uma vez, no iPhone que abriu o QR, por até 10 minutos. Se expirar, reabra a tela no PC e escaneie novamente.
+4. Copie um texto no iPhone, execute **EPM Enviar** e cole no Windows. Copie outro texto no Windows, execute **EPM Receber** e cole no Notas. Teste também uma imagem e um documento.
+5. Após validar, abra [Ajustes → Acessibilidade → Toque → Tocar Atrás](https://support.apple.com/pt-br/111772). Associe dois toques a **EPM Enviar** e três a **EPM Receber**. Os atalhos antigos continuam disponíveis.
+
+O [Shortcuty](https://github.com/Shortcuty/Signing-Server-API-Documentation) assinou dois modelos genéricos. O aplicativo entrega os arquivos pelo próprio PC e não consulta o serviço durante a instalação ou as transferências. O arquivo privado **EnviarParaMim-v1.json** na pasta do Atalhos contém os endereços dos dois gestos e pode sincronizar pelo iCloud Drive. Não compartilhe o arquivo. Para mudar o PC, repita a configuração pelo QR. O novo perfil substitui o anterior. Para invalidar os acessos, veja **Acesso e privacidade**.
+
+### Configuração manual
+
+Para manter os atalhos anteriores ou se a importação falhar, abra **Configuração manual** na mesma tela do Safari. Use **Copiar envio** e **Copiar recebimento** e cole cada endereço no atalho correspondente. Mantenha os links em segredo.
 
 ### Enviar ao PC com dois toques ou pelo menu Compartilhar
 
@@ -49,7 +61,7 @@ Na primeira configuração, associe cada atalho em **Ajustes → Acessibilidade 
 
 ## Usar os mesmos gestos em dois PCs
 
-Se usa só o desktop, pode deixar esta configuração para depois. Quando incluir o notebook, faça o pareamento e edite uma vez os dois atalhos existentes. Os gestos continuam os mesmos. O Drive é opcional.
+Se usa só o desktop, pode deixar esta configuração para depois. Quando incluir o notebook, faça o pareamento e configure a reserva no iPhone. Os gestos continuam os mesmos. O Drive é opcional.
 
 ### Parear quando tiver os dois PCs
 
@@ -57,9 +69,17 @@ O desktop é o PC cujo endereço já está nos atalhos do iPhone. Instale ou atu
 
 1. No notebook, abra **Preferências → Usar como segundo PC**. Escolha o desktop e clique em **Gerar código**.
 2. No desktop, abra **Preferências → Escolher automaticamente**. Selecione o notebook, digite os oito dígitos em até cinco minutos e clique em **Parear**.
-3. No desktop, abra **Configurar iPhone** e escaneie o primeiro QR com o iPhone. No Safari, localize **Dois computadores**. A seção mostra o nome do desktop no Tailscale e os dois endereços de reserva do notebook. Copie um de cada vez ao editar os atalhos. Se os botões expirarem, reabra a configuração no desktop e escaneie o novo QR.
+3. No desktop, abra **Configurar iPhone** e escaneie o primeiro QR com o iPhone.
 
-### Permitir que o iPhone use o notebook com o desktop desligado
+### Reserva com os atalhos EPM
+
+Para usar o notebook com o desktop desligado, crie uma única vez um atalho chamado **EPM Online**. Adicione só a ação [Tailscale → Find Devices](https://tailscale.com/docs/features/mac-ios-shortcuts#find-devices). Exija todos os filtros. Escolha **Name** igual à variável **Entrada do Atalho** e marque **Is Online**. Deixe a busca como resultado. Esse auxiliar recebe apenas o nome do desktop.
+
+Com os dois PCs desbloqueados e pareados, marque **Já criei EPM Online** no Safari e toque em **Configurar meus computadores**. Se o QR expirar, gere outro. Ao refazer o pareamento, repita a ativação. Os gestos permanecem associados.
+
+### Reserva com os atalhos manuais
+
+No Safari, abra **Configuração manual → Dois computadores** para ver os endereços de reserva.
 
 O pareamento por si só funciona enquanto o desktop estiver acessível. Para usar o notebook sozinho, abra **Atalhos → …** no iPhone e siga estes passos em **Enviar ao PC** e depois em **Receber do PC**.
 
@@ -78,7 +98,7 @@ Mantenha **Receber** no início de **Enviar ao PC** com a opção de obter a ár
 ### Conferir o destino
 
 - **Só o desktop online.** Os gestos usam o desktop.
-- **Só o notebook online.** O iPhone usa o endereço de reserva e fala diretamente com o notebook. Deixe o notebook desbloqueado para enviar ou receber.
+- **Só o notebook online, com a reserva configurada.** O iPhone usa o endereço de reserva e fala diretamente com o notebook. Deixe o notebook desbloqueado para enviar ou receber.
 - **Ambos online.** O iPhone chama o desktop. Ele consulta a atividade de teclado e mouse do notebook e escolhe o PC desbloqueado usado mais recentemente. O desktop tem preferência se a diferença for de até 250 ms ou se o notebook não responder à consulta. O modo automático recusa o pedido quando ambos estão bloqueados.
 
 Teste com um texto diferente em cada PC. Use os três toques depois de usar cada computador e confira qual texto chegou. Depois, com o desktop offline no Tailscale, confira o envio e o recebimento pelo notebook.

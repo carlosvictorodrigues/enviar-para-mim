@@ -1,3 +1,4 @@
+import hashlib
 import json
 from urllib.parse import urlsplit
 
@@ -176,6 +177,12 @@ async def test_independent_shortcuts(tmp_path):
         assert second["name"] == "notebook"
         assert all(urlsplit(second[k]).netloc == b.remote for k in ("send", "read"))
         assert b.bridge.key not in json.dumps(links)
+        address = urlsplit(links["activateAuto"]).path
+        profile = json.loads(await (await pc.get(address, headers=IOS)).text())
+        assert profile["selector"] == "desktop"
+        assert profile["sendBackup"] == second["send"]
+        assert profile["readBackup"] == second["read"]
+        assert (await pc.get(urlsplit(links["activate"]).path, headers=IOS)).status == 403
         # O desktop e o notebook param. Cada um reinicia sozinho com a chave local.
     for original, profile in ((a, links), (b, second)):
         service = receiver(original.home, original.device, 100)
@@ -225,3 +232,65 @@ async def test_independent_shortcuts(tmp_path):
             assert (await c.get(read, headers=headers)).status == 403
             assert (await c.post(send, headers=headers, data="x")).status == 403
             assert len(copied) == 3
+
+
+@pytest.mark.asyncio
+async def test_install_and_activate(tmp_path):
+    s = receiver(tmp_path, "desktop", 0)
+    phone = {k: v for k, v in IOS.items() if k != "Authorization"}
+    other = {**phone, "X-Forwarded-For": "192.0.2.2"}
+    s.phones["192.0.2.2"] = "other"
+    async with TestClient(TestServer(s.app)) as c:
+        for name, digest in {
+            "EPM Enviar.shortcut": "f00be9365fe0cdef9c7e7db7187cc0714eb275998a06a593341259ac664bfe12",
+            "EPM Receber.shortcut": "856f9eb03d677d7c1c9a1f3d14afcf53b8742d24b05c5a1a5a6e033b42040101",
+        }.items():
+            r = await c.get("/install/" + name, headers=phone)
+            assert r.status == 200 and r.content_disposition.filename == name
+            assert hashlib.sha256(await r.read()).hexdigest() == digest
+        assert (await c.get("/install/acesso.bin", headers=phone)).status == 404
+
+        async def scan():
+            await c.get("/setup", headers=PC)
+            result = await (await c.post("/links", headers=IOS, data=s.ticket)).json()
+            assert "activateAuto" not in result
+            return urlsplit(result["activate"]).path
+
+        old = await scan()
+        path = await scan()
+        assert (await c.get(old, headers=phone)).status == 403
+        for headers in (
+            PC,
+            other,
+            {**phone, "Sec-Fetch-Mode": "navigate"},
+            {**phone, "Sec-Purpose": "prefetch"},
+        ):
+            assert (await c.get(path, headers=headers)).status == 403
+        assert (await c.head(path, headers=phone)).status == 403
+        s.bridge.idle = lambda: None
+        assert (await c.get(path, headers=phone)).status == 403
+        s.bridge.idle = lambda: 0
+        r = await c.get(path, headers=phone)
+        assert r.status == 200 and r.headers["Cache-Control"] == "no-store"
+        assert json.loads(await r.text()) == {
+            "epm": "v1",
+            "selector": "",
+            "send": "http://" + s.remote + "/s/push",
+            "read": "http://" + s.remote + "/c/" + s.live_key("phone"),
+        }
+        private = json.dumps(
+            {"epm": "v1", "read": "http://" + s.remote + "/c/" + s.live_key("phone")}
+        ).encode()
+        form = FormData()
+        form.add_field("item", private, filename="EnviarParaMim-v1.json")
+        assert (await c.post("/s/push", headers=phone, data=form)).status == 400
+        assert (
+            await c.post(
+                "/file", headers={**IOS, "X-Name": "EnviarParaMim-v1.json"}, data=private
+            )
+        ).status == 400
+        assert not s.store.all()
+        assert (await c.get(path, headers=phone)).status == 403
+        path = await scan()
+        s.deadline = 0
+        assert (await c.get(path, headers=phone)).status == 403

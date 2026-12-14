@@ -105,6 +105,11 @@ iframe{width:100%;height:calc(91vh - 70px);height:calc(91dvh - 70px);border:0;di
 .settings output{display:block;font-size:24px;font-weight:600;letter-spacing:3px;color:var(--link)}
 .settings textarea{display:block;width:100%;resize:none;border:1px solid var(--line);border-radius:8px;margin:8px 0}
 .settings .feedback:empty{display:none}
+#links .step{display:block;background:var(--pale);border-radius:10px;text-align:center;text-decoration:none;padding:12px 6px;margin:8px 0}
+#links #activate{background:var(--link);color:#fff}
+#links summary{cursor:pointer;padding:14px 22px;font-weight:600;color:var(--link)}
+#links input{width:auto;vertical-align:middle;margin-right:7px}
+#links .step:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 #backupReady button{display:flex;margin:8px 0;width:100%}
 #backupReady b{overflow-wrap:anywhere}
 </style>
@@ -190,6 +195,22 @@ iframe{width:100%;height:calc(91vh - 70px);height:calc(91dvh - 70px);border:0;di
 <p class="feedback" id="daysResult" role="status"></p></section></dialog>
 <dialog id="links" class="settings" aria-labelledby="linksTitle">
 <div class="bar"><h2 id="linksTitle">Atalhos do iPhone</h2><button class="close" onclick="this.closest('dialog').close()">Fechar</button></div>
+<section>
+<h3>Adicione os dois atalhos</h3>
+<p>Abra cada arquivo em Downloads, toque em <b>Adicionar Atalho</b> e volte ao Safari. Mantenha os nomes. Se já instalou ambos, vá ao passo 3.</p>
+<a class="step" href="/install/EPM%20Enviar.shortcut" download="EPM Enviar.shortcut">1. Instalar EPM Enviar</a>
+<a class="step" href="/install/EPM%20Receber.shortcut" download="EPM Receber.shortcut">2. Instalar EPM Receber</a>
+<div id="autoSetup" hidden>
+<p>Para usar o notebook com o desktop desligado, crie o atalho <b>EPM Online</b> conforme as instruções no PC.</p>
+<label><input id="useBackup" type="checkbox">Já criei EPM Online e quero usar o notebook como reserva</label>
+</div>
+<a class="step" id="activate">3. Configurar meus computadores</a>
+<p>Confirme o nome do PC no Atalhos. A ativação vale uma vez, por até 10 minutos. Para repetir, gere um novo QR.</p>
+<p>O arquivo de configuração é privado. Ele pode sincronizar pelo iCloud Drive.</p>
+</section>
+<section><h3>Teste antes de trocar os gestos</h3>
+<p>Execute os dois atalhos com um texto. Depois, em <b>Ajustes → Acessibilidade → Toque → Tocar Atrás</b>, escolha EPM Enviar para dois toques e EPM Receber para três.</p></section>
+<details id="manual"><summary>Configuração manual</summary>
 <section><h3>Enviar ao PC</h3><p>Dois toques ou Compartilhar. Cole o link na ação URL. Use POST, Formulário, Arquivo e a chave <b>item</b>.</p>
 <button id="linkSend">Copiar envio</button></section>
 <section><h3>Receber do PC</h3><p>Três toques. Cole o link na ação URL. Use GET e copie o resultado diretamente para a área de transferência.</p>
@@ -207,7 +228,7 @@ iframe{width:100%;height:calc(91vh - 70px);height:calc(91dvh - 70px);border:0;di
 </div></section>
 <section><p id="linkMsg" role="status">Copie um link por vez. Mantenha os endereços em segredo.</p>
 <textarea id="address" aria-label="Endereço privado" rows="3" readonly hidden></textarea>
-<a href="shortcuts://">Abrir Atalhos</a></section></dialog>
+<a href="shortcuts://">Abrir Atalhos</a></section></details></dialog>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -404,6 +425,16 @@ async function openLinks(code){
   const links=await (await call('/links','POST',code)).json();
   const deadline=Date.now()+links.seconds*1000;
   const timer=setTimeout(()=>box.close(),links.seconds*1000);
+  const activate=$('activate'), useBackup=$('useBackup');
+  $('autoSetup').hidden=!links.activateAuto;
+  useBackup.checked=false;
+  function updateLink(){
+   const url=useBackup.checked&&links.activateAuto||links.activate;
+   activate.href='shortcuts://run-shortcut?name=EPM%20Receber&input=text&text='+encodeURIComponent(url);
+  }
+  useBackup.onchange=updateLink;
+  updateLink();
+  activate.onclick=e=>{if(Date.now()>=deadline){e.preventDefault();box.close()}};
   function copy(value){
    if(Date.now()>=deadline){box.close();return}
    field.value=value;field.hidden=false;field.focus();field.select();field.setSelectionRange(0,value.length);
@@ -423,6 +454,7 @@ async function openLinks(code){
    $('backupRead').onclick=()=>copy(links.notebook.read);
   }
   box.onclose=()=>{
+   activate.removeAttribute('href');activate.onclick=null;useBackup.onchange=null;$('manual').open=false;
    clearTimeout(timer);box.onclose=null;field.value='';field.hidden=true;
    for(const id of ['linkSend','linkRead','backupSend','backupRead'])$(id).onclick=null;
   };

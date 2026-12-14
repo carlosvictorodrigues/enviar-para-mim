@@ -5,7 +5,7 @@ a = Analysis(
     ['desktop.py'],
     pathex=[],
     binaries=[],
-    datas=[('index.html', '.'), ('setup.html', '.')],
+    datas=[('index.html', '.'), ('setup.html', '.'), ('shortcuts/*.shortcut', 'shortcuts')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

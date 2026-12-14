@@ -7,10 +7,10 @@ section>:first-child{flex:none;max-width:100%}
 summary:focus-visible{outline:2px solid #114cb7;outline-offset:2px}
 </style>
 <section><img src="@panel@" alt="QR para o painel privado"><div>
-<h2>Abra o painel no iPhone</h2>
-<p>Com o Tailscale conectado nos dois aparelhos, escaneie este QR e abra o painel no Safari. Salve nos Favoritos para acessar o histórico.</p>
-<p>Use <b>Copiar envio</b> e <b>Copiar recebimento</b> para colar um endereço de cada vez no app Atalhos. O acesso aos botões dura 10 minutos. Se expirar, reabra esta tela e escaneie o novo QR.</p>
-<p>Se os dois toques já funcionam, use a primeira seção abaixo para ativar o menu Compartilhar.</p></div></section>
+<h2>Configure os atalhos pelo QR</h2>
+<p>Com o Tailscale conectado e o PC desbloqueado, abra o QR no Safari. Adicione <b>EPM Enviar</b> e <b>EPM Receber</b>. Volte à mesma aba e toque em <b>Configurar meus computadores</b>.</p>
+<p>Se já instalou os dois, vá direto ao passo 3. A ativação vale uma vez por até 10 minutos. Para repetir, feche e reabra esta tela.</p>
+<p>Teste os dois atalhos antes de trocar os gestos. Para editar os antigos, abra <b>Configuração manual</b> no Safari e siga as instruções abaixo.</p></div></section>
 <details><summary>Usar Compartilhar e dois toques para enviar ao PC</summary>
 <section><figure><img src="@push@" alt="QR alternativo do endereço de envio"><figcaption>Envio · /s/</figcaption></figure><div>
 <ol>
@@ -32,16 +32,17 @@ summary:focus-visible{outline:2px solid #114cb7;outline-offset:2px}
 </div></section></details>
 <details><summary>Associar os gestos pela primeira vez</summary>
 <p>No iPhone, abra <b>Ajustes → Acessibilidade → Toque → Tocar Atrás</b>.</p>
-<p><b>Toque Duplo</b> → Enviar ao PC<br><b>Toque Triplo</b> → Receber do PC</p>
+<p><b>Toque Duplo</b> → EPM Enviar<br><b>Toque Triplo</b> → EPM Receber</p>
 <p>Se apenas editou os atalhos, os gestos continuam associados.</p></details>
 <details><summary>Usar o notebook quando o desktop estiver desligado</summary>
 <p>Opcional. Faça este ajuste uma vez, quando tiver os dois PCs. Mantenha os mesmos atalhos e gestos.</p>
 <ol>
 <li>Instale ou atualize o aplicativo nos dois PCs. Deixe ambos desbloqueados e conectados ao Tailscale na mesma conta do iPhone.</li>
 <li>No notebook, abra <b>Preferências → Usar como segundo PC</b>. Selecione o desktop e gere o código. No desktop, abra <b>Preferências → Escolher automaticamente</b>, selecione o notebook e use o código em até 5 minutos.</li>
-<li>Reabra <b>Configurar iPhone</b> no desktop e escaneie o primeiro QR. No Safari, procure <b>Dois computadores</b>.</li>
+<li>Reabra <b>Configurar iPhone</b> no desktop e escaneie o primeiro QR. No Safari, use a opção para o notebook após criar o auxiliar abaixo.</li>
 </ol>
-<p><b>No iPhone, repita nos dois atalhos</b></p>
+<p><b>Com os atalhos EPM</b>, crie um terceiro atalho chamado <b>EPM Online</b> com uma única ação <b>Tailscale → Find Devices</b>. Exija todos os filtros. Selecione <b>Name</b> igual à variável <b>Entrada do Atalho</b> e marque <b>Is Online</b>. Deixe o resultado da busca como saída. No Safari, marque <b>Já criei EPM Online</b> e toque em <b>Configurar meus computadores</b>. Não é preciso mudar os gestos.</p>
+<p><b>Com os atalhos antigos</b>, abra <b>Configuração manual → Dois computadores</b> e repita estes passos em cada atalho.</p>
 <ol>
 <li>Antes da ação URL, adicione <b>Tailscale → Find Devices</b>. Exija <b>Todos</b> os filtros. Use <b>Name</b> igual ao nome do desktop mostrado em Dois computadores e marque <b>Is Online</b>.</li>
 <li>Adicione <b>Se</b>. Quando o resultado de Find Devices tiver qualquer valor, use a <b>URL</b> atual do desktop. Mova essa ação para antes de <b>Senão</b>.</li>

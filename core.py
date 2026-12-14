@@ -2,6 +2,7 @@ import asyncio
 import base64
 import hmac
 import io
+import json
 import re
 import secrets
 import shutil
@@ -52,6 +53,7 @@ class Service:
         self.bridge = None
         self.ticket = ""
         self.deadline = 0
+        self.activations = {}
 
         self.app = web.Application(middlewares=[self.guard], client_max_size=LIMIT * 6 + 4096)
         self.app.add_routes(
@@ -60,6 +62,8 @@ class Service:
                 web.get("/api", self.api),
                 web.get("/setup", self.setup),
                 web.post("/links", self.links),
+                web.get("/install/{name}", self.install),
+                web.get("/activate/{key}", self.activate, allow_head=False),
                 web.get("/options", self.options),
                 web.post("/options", self.options),
                 web.post("/bridge/{op}", self.bridge_request),
@@ -115,7 +119,19 @@ class Service:
             direct = bool(fallback and eq(key, fallback))
             if direct and self.bridge.idle() is None:
                 return error(403, "Desbloqueie o computador de destino.")
-        if req.path.startswith("/c/"):
+        if req.path.startswith("/activate/"):
+            if (
+                not node
+                or req.method != "GET"
+                or req.headers.get("Origin")
+                or req.headers.get("Sec-Fetch-Mode") == "navigate"
+                or any(
+                    "prefetch" in req.headers.get(h, "").lower()
+                    for h in ("Purpose", "Sec-Purpose")
+                )
+            ):
+                return error(403, "Use o botão de configuração no iPhone.")
+        elif req.path.startswith("/c/"):
             if (
                 not node
                 or self.read_clip is None
@@ -132,6 +148,7 @@ class Service:
         elif (
             not bridge
             and req.path != "/"
+            and not req.path.startswith("/install/")
             and not eq(
                 req.headers.get("Authorization", ""),
                 "Bearer " + self.keys["local" if local else "mobile"],
@@ -218,6 +235,29 @@ class Service:
             }
         )
 
+    async def install(self, req):
+        name = req.match_info["name"]
+        if name not in ("EPM Enviar.shortcut", "EPM Receber.shortcut"):
+            raise web.HTTPNotFound()
+        return web.Response(
+            body=(ASSETS / "shortcuts" / name).read_bytes(),
+            content_type="application/octet-stream",
+            headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        )
+
+    async def activate(self, req):
+        peer = req.headers["X-Forwarded-For"].split(",")[-1].strip()
+        if time.monotonic() >= self.deadline:
+            self.activations.clear()
+        entry = self.activations.get(req.match_info["key"])
+        if not entry or entry[:2] != (self.remote, self.phones.get(peer)):
+            raise web.HTTPForbidden()
+        if self.bridge and self.bridge.idle() is None:
+            raise web.HTTPForbidden()
+        self.activations.clear()
+        # Entregar texto para que o app Atalhos salve o JSON sem converter o dicionário.
+        return web.Response(text=json.dumps(entry[2]), content_type="text/plain")
+
     async def links(self, req):
         peer = req.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
         code = await req.text()
@@ -238,8 +278,30 @@ class Service:
         if self.bridge and self.bridge.mode == "auto" and self.bridge.key:
             result["desktop"] = host.split(".")[0]
             result["notebook"] = await self.bridge.phone_links(node)
-        if host != self.remote or self.phones.get(peer) != node or time.monotonic() >= deadline:
+        if (
+            host != self.remote
+            or self.phones.get(peer) != node
+            or self.deadline != deadline
+            or time.monotonic() >= deadline
+        ):
             raise web.HTTPForbidden()
+
+        def issue(profile):
+            key = secrets.token_urlsafe(32)
+            self.activations[key] = (host, node, profile)
+            return url + "/activate/" + key
+
+        profile = {"epm": "v1", "selector": "", "send": result["send"], "read": result["read"]}
+        result["activate"] = issue(profile)
+        if backup := result.get("notebook"):
+            result["activateAuto"] = issue(
+                {
+                    **profile,
+                    "selector": result["desktop"],
+                    "sendBackup": backup["send"],
+                    "readBackup": backup["read"],
+                }
+            )
         result["seconds"] = max(1, int(deadline - time.monotonic()))
         return web.json_response(result)
 
@@ -251,6 +313,7 @@ class Service:
             )
         html = (ASSETS / "setup.html").read_text(encoding="utf8")
         url = "http://" + self.remote
+        self.activations.clear()
         self.ticket = secrets.token_urlsafe(18)
         self.deadline = time.monotonic() + 600
         for name, value in [
@@ -273,7 +336,9 @@ class Service:
     @staticmethod
     def check_link(value):
         # Evita salvar no Drive o endereço privado que acabou de ser copiado no iPhone.
-        if re.search(r"https?://[^/\s]+:41853/(?:[scr]/|#k=)[A-Za-z0-9_-]{32,}", value, re.I):
+        if re.search(
+            r"https?://[^/\s]+:41853/(?:activate/|[scr]/|#k=)[A-Za-z0-9_-]{32,}", value, re.I
+        ):
             raise web.HTTPBadRequest()
 
     async def send_text(self, local, value):
@@ -324,6 +389,7 @@ class Service:
                 for name, path in items:
                     if path.stat().st_size <= 4096 and Path(name).suffix.lower() in (
                         "",
+                        ".json",
                         ".url",
                         ".txt",
                         ".webloc",
@@ -366,6 +432,8 @@ class Service:
         return web.Response(status=404, text="Nenhum texto enviado por este computador.")
 
     async def file_in(self, local, path, name):
+        if Path(name).suffix.lower() == ".json" and path.stat().st_size <= 4096:
+            self.check_link(path.read_bytes().decode("utf-8", errors="ignore"))
         key = await asyncio.to_thread(
             self.store.add, self.device if local else "iPhone", file=path, name=name
         )

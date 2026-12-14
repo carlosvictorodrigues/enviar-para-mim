@@ -24,6 +24,7 @@ import win32job
 from PIL import Image, ImageDraw, ImageGrab
 
 from core import LOCAL, PORT, Service
+from selection import selected_text
 
 TITLE = "Enviar para mim"
 HOME = Path(os.environ["LOCALAPPDATA"]) / "EnviarParaMim"
@@ -151,6 +152,18 @@ def launch(fn, *args):
     threading.Thread(target=fn, args=args, daemon=True).start()
 
 
+def send_selection(s, window):
+    try:
+        value = selected_text(window)
+        if not value or not value.strip():
+            s.notify("Selecione um texto e tente novamente.")
+            return
+        s.store.add(s.device, text=value)
+        s.notify("Texto copiado e enviado.")
+    except Exception:
+        s.notify("Não consegui enviar a seleção. Tente novamente.")
+
+
 def hotkeys(s):
     try:
         win32gui.RegisterHotKey(None, 1, wc.MOD_ALT | wc.MOD_CONTROL | 0x4000, ord("C"))
@@ -160,8 +173,8 @@ def hotkeys(s):
         ok, msg = win32gui.GetMessage(None, 0, 0)
         if ok <= 0:
             return
-        if msg[1] == wc.WM_HOTKEY:
-            launch(send_clip, s)
+        if msg[1] == wc.WM_HOTKEY and msg[2] == 1:
+            send_selection(s, win32gui.GetForegroundWindow())
 
 
 def net_status():
@@ -295,7 +308,7 @@ def main():
         TITLE,
         menu=pystray.Menu(
             item("Abrir histórico", lambda: panel(auth), default=True),
-            item("Enviar o que copiei    Ctrl + Alt + C", lambda: launch(send_clip, s)),
+            item("Enviar o que já copiei", lambda: launch(send_clip, s)),
             item("Configurar iPhone", lambda: panel(auth, True)),
             item("Sair", lambda: icon.stop()),
         ),

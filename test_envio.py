@@ -103,3 +103,74 @@ def test_reconnect(tmp_path):
     a.sync()
     assert a.all() == b.all() and len(a.all()) == 1
     assert not list(drive.rglob("foto.jpg"))
+
+
+def test_atalho_selecao_windows(tmp_path):
+    """Isola a área de transferência real em outra estação do Windows."""
+    import subprocess
+    import sys
+
+    if sys.platform != "win32":
+        pytest.skip("Atalho exclusivo do Windows")
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from medir import isolate; isolate(); "
+            "from test_envio import _test_selection; _test_selection()",
+        ],
+        check=True,
+        timeout=15,
+        env=dict(os.environ, EPM_TEST_HOME=str(tmp_path)),
+    )
+
+
+def _test_selection():
+    from pathlib import Path
+    from unittest.mock import patch
+
+    import desktop as ds
+    import selection
+
+    g, w, api = ds.win32gui, ds.wc, ds.win32api
+    s = Service(Path(os.environ["EPM_TEST_HOME"]), None, {}, ds.copy, lambda msg: None)
+    edit = g.CreateWindowEx(
+        0, "EDIT", "Antes [ação] depois", w.WS_POPUP, 0, 0, 250, 80, 0, 0, 0, None
+    )
+    g.SetFocus(edit)
+    ds.copy("não enviar", None)
+    try:
+        # A estação privada não recebe eventos físicos do usuário.
+        with (
+            patch.object(g, "GetForegroundWindow", return_value=edit),
+            patch.object(g, "RegisterHotKey"),
+        ):
+
+            def press():
+                api.PostThreadMessage(
+                    api.GetCurrentThreadId(), w.WM_HOTKEY, 1, (ord("C") << 16) | 3
+                )
+                g.PostQuitMessage(0)
+                ds.hotkeys(s)
+
+            g.SendMessage(edit, w.EM_SETSEL, 7, 11)
+            press()
+            assert [r["text"] for r in s.store.all()] == ["ação"]
+            ds.open_clip()
+            try:
+                assert ds.cb.GetClipboardData(w.CF_UNICODETEXT) == "ação"
+            finally:
+                ds.cb.CloseClipboard()
+            press()
+            assert len(s.store.all()) == 2
+            g.SendMessage(edit, w.EM_SETSEL, 0, 0)
+            press()
+            assert len(s.store.all()) == 2
+            with patch.object(selection, "_request_copy", return_value=True):
+                press()
+                assert len(s.store.all()) == 2
+            with patch.object(selection, "_focus", side_effect=[edit, None]):
+                press()
+                assert len(s.store.all()) == 2
+    finally:
+        g.DestroyWindow(edit)

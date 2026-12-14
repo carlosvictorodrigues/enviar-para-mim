@@ -1,0 +1,24 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;color:#142e55;font:16px/1.5 "Segoe UI",sans-serif;padding:6px 24px 32px}h2,h3{line-height:1.2;letter-spacing:-.4px}h2{font-size:23px}p{margin:9px 0}section{display:flex;align-items:center;gap:26px;padding:10px 0 22px;border-bottom:1px solid #dae5f3}img{width:clamp(180px,26vw,248px);image-rendering:pixelated}small{display:block;padding-top:20px;color:#395376}b{color:#114cb7}li{margin:7px 0}ol{padding-left:22px}summary{cursor:pointer;color:#114cb7;font-weight:bold;padding:14px 0} @media(max-width:610px){section{flex-direction:column-reverse;gap:0;align-items:flex-start}img{width:220px}}
+</style>
+<section><img src="@panel@" alt="QR para o painel privado"><div>
+<h2>Abra no iPhone</h2>
+<p>Com o Tailscale conectado, aponte a câmera para este QR e abra o painel no Safari. Copie uma mensagem no WhatsApp, cole no painel e toque em <b>Enviar</b>.</p>
+<p>No PC, abra o Bloco de Notas e use <b>Ctrl + V</b>. Teste também uma foto ou PDF.</p>
+<p>Salve o painel nos Favoritos do Safari. O PC precisa estar ligado e com o aplicativo aberto.</p></div></section>
+<details><summary>Enviar texto com dois toques no iPhone</summary><section><img src="@push@" alt="Endereço privado para o atalho de envio"><div>
+
+<p>Este QR é um endereço para copiar. Mantenha o dedo sobre o link na câmera e escolha <b>Copiar Link</b>. Se abrir no Safari, copie o endereço da barra. Essa página só aceita envios por POST.</p>
+<ol><li>Em <b>Atalhos → +</b>, adicione <b>Obter Área de Transferência</b>.</li>
+<li>Adicione <b>URL</b> e cole o endereço deste segundo QR.</li>
+<li>Adicione <b>Obter Conteúdo de URL</b>. Expanda e selecione <b>POST → JSON → Adicionar novo campo → Texto</b>.</li>
+<li>Use a chave <b>texto</b> em minúsculas. No valor, selecione a variável da primeira ação, <b>Área de Transferência</b>.</li>
+<li>Nomeie como <b>Enviar ao PC</b>. Copie uma mensagem de teste e execute uma vez para autorizar.</li></ol>
+<p>Em <b>Ajustes → Acessibilidade → Toque → Tocar Atrás → Toque Duplo</b>, escolha o atalho. Agora basta copiar, dar dois toques e colar no PC.</p></div></section>
+</details><details><summary>Receber no iPhone o último texto enviado pelo PC</summary>
+<section><img src="@pull@" alt="Endereço privado do último texto do PC"><div>
+<p>No PC, copie um texto e pressione <b>Ctrl + Alt + C</b>. No celular você já pode copiá-lo no painel.</p>
+<p>Para ter um atalho, copie o endereço deste terceiro QR. Crie outro atalho com <b>URL</b> (cole o link), <b>Obter Conteúdo de URL</b> (GET), <b>Obter Texto da Entrada</b> e <b>Copiar para Área de Transferência</b>. Nomeie como <b>Receber do PC</b>.</p>
+</div></section></details>
+<small>Estes códigos dão acesso privado. Não compartilhe os links nem fotos desta tela. O envio substitui o conteúdo da área de transferência do PC. O histórico inclui apenas os itens enviados e usa o Drive quando configurado.</small></html>

@@ -196,14 +196,14 @@ iframe{width:100%;height:calc(91vh - 70px);height:calc(91dvh - 70px);border:0;di
 <dialog id="links" class="settings" aria-labelledby="linksTitle">
 <div class="bar"><h2 id="linksTitle">Atalhos do iPhone</h2><button class="close" onclick="this.closest('dialog').close()">Fechar</button></div>
 <section>
-<h3>Instalar atalhos · versão 2</h3>
-<p>Abra cada novo arquivo em Downloads. Toque em <b>Adicionar Atalho</b> e volte ao Safari. Se já tinha a versão anterior, escolha <b>Substituir</b> para os dois. Mantenha os nomes. Se já instalou a versão 2, vá ao passo 3.</p>
-<a class="step" href="/install/EPM%20Enviar.shortcut?v=2" download="EPM Enviar.shortcut">1. Instalar EPM Enviar</a>
-<a class="step" href="/install/EPM%20Receber.shortcut?v=2" download="EPM Receber.shortcut">2. Instalar EPM Receber</a>
+<h3>Instalar atalhos · versão 3</h3>
 <div id="autoSetup" hidden>
-<p>Para usar o notebook com o desktop desligado, crie o atalho <b>EPM Online</b> conforme as instruções no PC.</p>
 <label><input id="useBackup" type="checkbox">Já criei EPM Online e quero usar o notebook como reserva</label>
+<p id="modeHelp" role="status"></p>
 </div>
+<p>Abra cada arquivo em Downloads, adicione o atalho e volte ao Safari. Se já tinha outra versão, escolha <b>Substituir</b> nos dois. Mantenha os nomes.</p>
+<a class="step" href="/install/EPM%20Enviar.shortcut?v=3" download="EPM Enviar.shortcut">1. Instalar EPM Enviar</a>
+<a class="step" href="/install/EPM%20Receber.shortcut?v=3" download="EPM Receber.shortcut">2. Instalar EPM Receber</a>
 <a class="step" id="activate">3. Configurar meus computadores</a>
 <p>Confirme o nome do PC no Atalhos. A ativação vale uma vez, por até 10 minutos. Para repetir, gere um novo QR.</p>
 <p>O arquivo de configuração é privado. Ele pode sincronizar pelo iCloud Drive.</p>
@@ -429,7 +429,14 @@ async function openLinks(code){
   $('autoSetup').hidden=!links.activateAuto;
   useBackup.checked=false;
   function updateLink(){
-   const url=useBackup.checked&&links.activateAuto||links.activate;
+   const backup=Boolean(useBackup.checked&&links.activateAuto);
+   const url=backup?links.activateAuto:links.activate;
+   for(const link of box.querySelectorAll('a[download]')){
+    const target=new URL(link.href);
+    if(backup)target.searchParams.set('reserve','1');else target.searchParams.delete('reserve');
+    link.href=target.href;
+   }
+   $('modeHelp').textContent=backup?'Reserva ativada para os dois downloads. Instale ambos antes do passo 3.':'Modo padrão. Se mudou de modo, instale os dois atalhos novamente.';
    activate.href='shortcuts://run-shortcut?name=EPM%20Receber&input=text&text='+encodeURIComponent(url);
   }
   useBackup.onchange=updateLink;

@@ -4,7 +4,7 @@ import plistlib
 import uuid
 
 NAMES = {"send": "EPM Enviar", "read": "EPM Receber"}
-PROFILE = "EnviarParaMim-v1.json"
+PROFILE = "EnviarParaMim-v3.txt"
 INPUT = {"Type": "ExtensionInput"}
 HOST = r"http://[a-zA-Z0-9-]+\.[a-zA-Z0-9.-]+\.ts\.net:41853/"
 CONTENT = [
@@ -45,9 +45,10 @@ def text(value):
     return {"WFSerializationType": "WFTextTokenString", "Value": data}
 
 
-def template(kind):
+def template(kind, *, backup=False):
     actions = []
     name = NAMES[kind]
+    profile = "EnviarParaMim-v3-reserva.txt" if backup else PROFILE
 
     def uid(prefix):
         return str(
@@ -104,6 +105,19 @@ def template(kind):
             WFGetDictionaryValueType="Value",
         )
 
+    def read_profile():
+        file = action(
+            "documentpicker.open",
+            WFGetFilePath=profile,
+            WFFileErrorIfNotFound=False,
+            WFShowFilePicker=False,
+        )
+        require(
+            file, "Não encontrei a configuração. Abra Configurar iPhone e leia o primeiro QR."
+        )
+        contents = action("detect.text", WFInput=attachment(file))
+        return action("detect.dictionary", WFInput=attachment(contents))
+
     if kind == "read":
         # O botão do painel chama Receber com uma URL temporária. O gesto não passa entrada.
         configure = begin(INPUT)
@@ -123,9 +137,17 @@ def template(kind):
             "documentpicker.save",
             WFInput=attachment(data),
             WFAskWhereToSave=False,
-            WFFileDestinationPath=PROFILE,
+            WFFileDestinationPath=profile,
             WFSaveFileOverwrite=True,
         )
+        # O iOS pode ajustar a extensão ao salvar. Testar a leitura pelo nome
+        # que os dois atalhos realmente usarão antes de anunciar a conclusão.
+        saved = read_profile()
+        required = ["send", "read"]
+        if backup:
+            required.extend(("selector", "sendBackup", "readBackup"))
+        for field in required:
+            require(getkey(saved, field), "Configuração incompleta. Leia um novo QR no PC.")
         action(
             "alert",
             WFAlertActionMessage="Atalhos configurados. Agora teste com um texto.",
@@ -134,31 +156,23 @@ def template(kind):
         action("exit")
         end(configure)
 
-    file = action(
-        "documentpicker.open",
-        WFGetFilePath=PROFILE,
-        WFFileErrorIfNotFound=False,
-        WFShowFilePicker=False,
-    )
-    require(file, "No PC, abra Configurar iPhone e leia o primeiro QR.")
-    config = action("detect.dictionary", WFInput=attachment(file))
-    route = getkey(config, "selector")
-    use_pair = begin(route)
-    # Opt-in apenas para quem tem o auxiliar de disponibilidade do Tailscale.
-    online = action(
-        "runworkflow",
-        WFWorkflowName="EPM Online",
-        WFWorkflow={"workflowName": "EPM Online", "isSelf": False},
-        WFInput=attachment(route),
-    )
-    test = begin(online)
-    getkey(config, kind)
-    action("conditional", GroupingIdentifier=test, WFControlFlowMode=1)
-    getkey(config, kind + "Backup")
-    end(test)
-    action("conditional", GroupingIdentifier=use_pair, WFControlFlowMode=1)
-    getkey(config, kind)
-    endpoint = end(use_pair)
+    config = read_profile()
+    if backup:
+        # Só a variante de reserva contém uma dependência externa.
+        route = getkey(config, "selector")
+        online = action(
+            "runworkflow",
+            WFWorkflowName="EPM Online",
+            WFWorkflow={"workflowName": "EPM Online", "isSelf": False},
+            WFInput=attachment(route),
+        )
+        test = begin(online)
+        getkey(config, kind)
+        action("conditional", GroupingIdentifier=test, WFControlFlowMode=1)
+        getkey(config, kind + "Backup")
+        endpoint = end(test)
+    else:
+        endpoint = getkey(config, kind)
     url = validated(endpoint, "s" if kind == "send" else "c")
     if kind == "send":
         item = {

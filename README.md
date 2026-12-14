@@ -27,12 +27,12 @@ O [Tailscale mantém a VPN ativa por padrão](https://tailscale.com/docs/feature
 ### Instalar pelo QR
 
 1. Com o PC desbloqueado, abra **Configurar iPhone** e leia o primeiro QR no Safari.
-2. Toque em **Instalar EPM Enviar**. Abra o arquivo em Downloads e escolha **Adicionar Atalho**. Volte à mesma aba e repita com **EPM Receber**. Preserve os nomes. Se já instalou a versão 2, pule esta etapa. Se viu o erro **Nenhum URL Especificado** na primeira versão, baixe os dois arquivos novos e substitua os dois atalhos EPM. Evite duplicatas com sufixo numérico. Preserve os atalhos manuais.
+2. Toque em **Instalar EPM Enviar**. Abra o arquivo em Downloads e escolha **Adicionar Atalho**. Volte à mesma aba e repita com **EPM Receber**. Preserve os nomes. Se já instalou a versão 3 no mesmo modo, pule esta etapa. Para atualizar versões anteriores, baixe novamente os dois arquivos, substitua os dois atalhos EPM e refaça a ativação. Não renomeie o arquivo de configuração. Evite duplicatas com sufixo numérico. Preserve os atalhos manuais.
 3. Toque em **Configurar meus computadores**. O Safari abre [EPM Receber com um endereço temporário](https://support.apple.com/pt-br/guide/shortcuts/apd624386f42/9.0/ios/26). Confira o nome do seu PC antes de confirmar. Autorize o acesso solicitado. O código vale uma vez, no iPhone que abriu o QR, por até 10 minutos. Se expirar, reabra a tela no PC e escaneie novamente.
 4. Copie um texto no iPhone, execute **EPM Enviar** e cole no Windows. Copie outro texto no Windows, execute **EPM Receber** e cole no Notas. Teste também uma imagem e um documento.
 5. Após validar, abra [Ajustes → Acessibilidade → Toque → Tocar Atrás](https://support.apple.com/pt-br/111772). Associe dois toques a **EPM Enviar** e três a **EPM Receber**. Os atalhos antigos continuam disponíveis.
 
-O [Shortcuty](https://github.com/Shortcuty/Signing-Server-API-Documentation) assinou dois modelos genéricos. O aplicativo entrega os arquivos pelo próprio PC e não consulta o serviço durante a instalação ou as transferências. O arquivo privado **EnviarParaMim-v1.json** na pasta do Atalhos contém os endereços dos dois gestos e pode sincronizar pelo iCloud Drive. Não compartilhe o arquivo. Para mudar o PC, repita a configuração pelo QR. O novo perfil substitui o anterior. Para invalidar os acessos, veja **Acesso e privacidade**.
+O [Shortcuty](https://github.com/Shortcuty/Signing-Server-API-Documentation) assinou os dois modelos genéricos nas variantes padrão e com reserva. A padrão funciona sem o atalho EPM Online. O aplicativo entrega os arquivos pelo próprio PC e não consulta o serviço durante a instalação ou as transferências. O arquivo privado **EnviarParaMim-v3.txt** (ou **EnviarParaMim-v3-reserva.txt** no modo com reserva) na pasta do Atalhos contém os endereços dos dois gestos e pode sincronizar pelo iCloud Drive. Não compartilhe o arquivo. Para mudar o PC, repita a configuração pelo QR. O novo perfil substitui o anterior. Para invalidar os acessos, veja **Acesso e privacidade**.
 
 ### Configuração manual
 
@@ -75,7 +75,7 @@ O desktop é o PC cujo endereço já está nos atalhos do iPhone. Instale ou atu
 
 Para usar o notebook com o desktop desligado, crie uma única vez um atalho chamado **EPM Online**. Adicione só a ação [Tailscale → Find Devices](https://tailscale.com/docs/features/mac-ios-shortcuts#find-devices). Exija todos os filtros. Escolha **Name** igual à variável **Entrada do Atalho** e marque **Is Online**. Deixe a busca como resultado. Esse auxiliar recebe apenas o nome do desktop.
 
-Com os dois PCs desbloqueados e pareados, marque **Já criei EPM Online** no Safari e toque em **Configurar meus computadores**. Se o QR expirar, gere outro. Ao refazer o pareamento, repita a ativação. Os gestos permanecem associados.
+Com os dois PCs desbloqueados e pareados, marque **Já criei EPM Online** no Safari antes dos downloads. Isso seleciona a variante de reserva. Substitua os dois atalhos, mantenha os nomes e toque em **Configurar meus computadores**. Para voltar ao modo padrão, faça o mesmo com a opção desmarcada. Se o QR expirar, gere outro. Ao refazer o pareamento, repita a ativação. Os gestos permanecem associados.
 
 ### Reserva com os atalhos manuais
 

@@ -239,8 +239,9 @@ class Service:
         name = req.match_info["name"]
         if name not in ("EPM Enviar.shortcut", "EPM Receber.shortcut"):
             raise web.HTTPNotFound()
+        filename = "reserva-" + name if req.query.get("reserve") == "1" else name
         return web.Response(
-            body=(ASSETS / "shortcuts" / name).read_bytes(),
+            body=(ASSETS / "shortcuts" / filename).read_bytes(),
             content_type="application/octet-stream",
             headers={"Content-Disposition": f'attachment; filename="{name}"'},
         )
@@ -291,7 +292,7 @@ class Service:
             self.activations[key] = (host, node, profile)
             return url + "/activate/" + key
 
-        profile = {"epm": "v1", "selector": "", "send": result["send"], "read": result["read"]}
+        profile = {"epm": "v1", "send": result["send"], "read": result["read"]}
         result["activate"] = issue(profile)
         if backup := result.get("notebook"):
             result["activateAuto"] = issue(
@@ -432,7 +433,7 @@ class Service:
         return web.Response(status=404, text="Nenhum texto enviado por este computador.")
 
     async def file_in(self, local, path, name):
-        if Path(name).suffix.lower() == ".json" and path.stat().st_size <= 4096:
+        if Path(name).suffix.lower() in (".json", ".txt") and path.stat().st_size <= 4096:
             self.check_link(path.read_bytes().decode("utf-8", errors="ignore"))
         key = await asyncio.to_thread(
             self.store.add, self.device if local else "iPhone", file=path, name=name

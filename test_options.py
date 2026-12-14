@@ -237,6 +237,34 @@ async def test_independent_shortcuts(tmp_path):
             assert len(copied) == 3
 
 
+def test_iphone_profile():
+    for backup in (False, True):
+        saved = None
+        for kind in ("read", "send"):
+            calls = []
+            keys = []
+            loading = []
+            for action in plistlib.loads(template(kind, backup=backup))["WFWorkflowActions"]:
+                op = action["WFWorkflowActionIdentifier"].removeprefix("is.workflow.actions.")
+                params = action["WFWorkflowActionParameters"]
+                if op == "documentpicker.save":
+                    assert kind == "read" and params["WFSaveFileOverwrite"]
+                    saved = params["WFFileDestinationPath"]
+                    assert saved.endswith(".txt")
+                elif op == "documentpicker.open":
+                    assert saved and params["WFGetFilePath"] == saved
+                    loading.append(params["UUID"])
+                elif op == "getvalueforkey":
+                    keys.append(params["WFDictionaryKey"])
+                elif op == "runworkflow":
+                    calls.append(params["WFWorkflowName"])
+            assert len(loading) == (2 if kind == "read" else 1)
+            assert calls == (["EPM Online"] if backup else [])
+            assert kind in keys
+            assert ("selector" in keys) == backup
+            assert (kind + "Backup" in keys) == backup
+
+
 def test_iphone_urls():
     # Reproduz o preenchimento de campos de texto do Atalhos com variáveis de ações.
     def expand(field, outputs):
@@ -278,11 +306,13 @@ async def test_install_and_activate(tmp_path):
     s.phones["192.0.2.2"] = "other"
     async with TestClient(TestServer(s.app)) as c:
         for name, digest in {
-            "EPM Enviar.shortcut": "e4a0af9bde6fda9fd5c396cc0c69f396f6eff5d605162f79f90098762c4f09ec",
-            "EPM Receber.shortcut": "140de26e5ed49cf59e601d921748a1a1ca2369dd5a0dfe35bef762248cb051b8",
+            "EPM Enviar.shortcut?v=3": "46905a4079558ff42d5ed6909b93b01c8edbc4c130e6afc0036dff3038f0d221",
+            "EPM Receber.shortcut?v=3": "e4cfa9061aad46acf23919527dbe42a58028e84a4ac1c9ba30aaef4f4827e17d",
+            "EPM Enviar.shortcut?v=3&reserve=1": "df512a3961baa49ffc83c8e55034756100fcd4c183350b09384ce16542353bfd",
+            "EPM Receber.shortcut?v=3&reserve=1": "638b154742ef7af6a79fd83b36d221ded9289ec110ac98f857627472c8c40368",
         }.items():
             r = await c.get("/install/" + name, headers=phone)
-            assert r.status == 200 and r.content_disposition.filename == name
+            assert r.status == 200 and r.content_disposition.filename == urlsplit(name).path
             assert hashlib.sha256(await r.read()).hexdigest() == digest
         assert (await c.get("/install/acesso.bin", headers=phone)).status == 404
 
@@ -310,7 +340,6 @@ async def test_install_and_activate(tmp_path):
         assert r.status == 200 and r.headers["Cache-Control"] == "no-store"
         assert json.loads(await r.text()) == {
             "epm": "v1",
-            "selector": "",
             "send": "http://" + s.remote + "/s/push",
             "read": "http://" + s.remote + "/c/" + s.live_key("phone"),
         }
@@ -318,11 +347,11 @@ async def test_install_and_activate(tmp_path):
             {"epm": "v1", "read": "http://" + s.remote + "/c/" + s.live_key("phone")}
         ).encode()
         form = FormData()
-        form.add_field("item", private, filename="EnviarParaMim-v1.json")
+        form.add_field("item", private, filename="EnviarParaMim-v3.txt")
         assert (await c.post("/s/push", headers=phone, data=form)).status == 400
         assert (
             await c.post(
-                "/file", headers={**IOS, "X-Name": "EnviarParaMim-v1.json"}, data=private
+                "/file", headers={**IOS, "X-Name": "EnviarParaMim-v3.txt"}, data=private
             )
         ).status == 400
         assert not s.store.all()

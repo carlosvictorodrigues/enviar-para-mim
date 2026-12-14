@@ -1,5 +1,7 @@
 import hashlib
 import json
+import plistlib
+import re
 from urllib.parse import urlsplit
 
 import pytest
@@ -8,6 +10,7 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from bridge import Bridge, Computer
 from core import LOCAL, Service
+from shortcut_templates import template
 from transfer import Clip
 
 PC = {"Host": LOCAL, "Authorization": "Bearer local"}
@@ -234,6 +237,39 @@ async def test_independent_shortcuts(tmp_path):
             assert len(copied) == 3
 
 
+def test_iphone_urls():
+    # Reproduz o preenchimento de campos de texto do Atalhos com variáveis de ações.
+    def expand(field, outputs):
+        assert field["WFSerializationType"] == "WFTextTokenString"
+        value = field["Value"]
+        assert value["string"] == "\ufffc"
+        ref = value["attachmentsByRange"]["{0, 1}"]
+        assert ref["Type"] == "ActionOutput"
+        return outputs[ref["OutputUUID"]]
+
+    for kind, paths in (("send", ["s"]), ("read", ["activate", "c"])):
+        outputs, requests, hosts = {}, [], []
+        for action in plistlib.loads(template(kind))["WFWorkflowActions"]:
+            op = action["WFWorkflowActionIdentifier"].removeprefix("is.workflow.actions.")
+            params = action["WFWorkflowActionParameters"]
+            if op == "text.match":
+                path = paths[len(requests)]
+                url = f"http://pc.exemplo.ts.net:41853/{path}/" + "x" * 43
+                outputs[params["UUID"]] = re.fullmatch(params["WFMatchTextPattern"], url)[0]
+            elif op == "url":
+                outputs[params["UUID"]] = expand(params["WFURLActionURL"], outputs)
+            elif op in ("geturlcomponent", "downloadurl"):
+                actual = expand(params["WFURL"], outputs)
+                assert actual == url
+                if op == "geturlcomponent":
+                    hosts.append(urlsplit(actual).hostname)
+                else:
+                    assert params["WFHTTPMethod"] == ("POST" if kind == "send" else "GET")
+                    requests.append(urlsplit(actual).path.split("/")[1])
+        assert requests == paths
+        assert hosts == (["pc.exemplo.ts.net"] if kind == "read" else [])
+
+
 @pytest.mark.asyncio
 async def test_install_and_activate(tmp_path):
     s = receiver(tmp_path, "desktop", 0)
@@ -242,8 +278,8 @@ async def test_install_and_activate(tmp_path):
     s.phones["192.0.2.2"] = "other"
     async with TestClient(TestServer(s.app)) as c:
         for name, digest in {
-            "EPM Enviar.shortcut": "f00be9365fe0cdef9c7e7db7187cc0714eb275998a06a593341259ac664bfe12",
-            "EPM Receber.shortcut": "856f9eb03d677d7c1c9a1f3d14afcf53b8742d24b05c5a1a5a6e033b42040101",
+            "EPM Enviar.shortcut": "e4a0af9bde6fda9fd5c396cc0c69f396f6eff5d605162f79f90098762c4f09ec",
+            "EPM Receber.shortcut": "140de26e5ed49cf59e601d921748a1a1ca2369dd5a0dfe35bef762248cb051b8",
         }.items():
             r = await c.get("/install/" + name, headers=phone)
             assert r.status == 200 and r.content_disposition.filename == name

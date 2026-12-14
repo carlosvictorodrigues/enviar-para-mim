@@ -92,7 +92,9 @@ def template(kind):
             WFMatchTextPattern="^" + HOST + path + r"/[A-Za-z0-9_-]{43}$",
         )
         require(matched, "Endereço inválido. Leia o QR do PC novamente.")
-        return action("url", WFURLActionURL=text(matched))
+        # WFURL espera texto com uma variável embutida. Um anexo avulso
+        # deixa o campo vazio no editor do iPhone.
+        return text(action("url", WFURLActionURL=text(matched)))
 
     def getkey(data, key):
         return action(
@@ -106,14 +108,14 @@ def template(kind):
         # O botão do painel chama Receber com uma URL temporária. O gesto não passa entrada.
         configure = begin(INPUT)
         url = validated(INPUT, "activate")
-        host = action("geturlcomponent", WFURL=attachment(url), WFURLComponent="Host")
+        host = action("geturlcomponent", WFURL=url, WFURLComponent="Host")
         action(
             "alert",
             WFAlertActionTitle="Configurar os dois atalhos com este PC?",
             WFAlertActionMessage=text(host),
             WFAlertActionCancelButtonShown=True,
         )
-        data = action("downloadurl", WFURL=attachment(url), WFHTTPMethod="GET")
+        data = action("downloadurl", WFURL=url, WFHTTPMethod="GET")
         dictionary = action("detect.dictionary", WFInput=attachment(data))
         receipt = getkey(dictionary, "epm")
         require(receipt, "Configuração expirada. Leia um novo QR no PC.")
@@ -173,14 +175,14 @@ def template(kind):
         }
         action(
             "downloadurl",
-            WFURL=attachment(url),
+            WFURL=url,
             WFHTTPMethod="POST",
             WFHTTPBodyType="Form",
             WFFormValues=form,
         )
         action("nothing")
     else:
-        data = action("downloadurl", WFURL=attachment(url), WFHTTPMethod="GET")
+        data = action("downloadurl", WFURL=url, WFHTTPMethod="GET")
         require(data, "Nada para copiar. Confira a área de transferência do PC.")
         action("setclipboard", WFInput=attachment(data), WFLocalOnly=True)
         action("nothing")

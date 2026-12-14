@@ -12,4 +12,10 @@ drive.txt
 pendentes/
 copias/
 *.part
+EnviarParaMim-v*.txt
+EnviarParaMim-v*.json
+retencao.json
+pausado
+*.heic
+*.heif
 

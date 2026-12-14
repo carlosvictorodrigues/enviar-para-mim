@@ -1,6 +1,12 @@
 # Enviar para mim
 
-Envie textos, imagens e arquivos entre o iPhone e um PC Windows. Abra o histórico pelo navegador. Use o mesmo Google Drive em dois computadores para compartilhar o histórico.
+Copie uma mensagem no iPhone, dê dois toques atrás do aparelho e cole no Windows com **Ctrl + V**. Para trazer um texto, print ou arquivo do PC, dê três toques no iPhone e cole no app de destino.
+
+**[Baixar para Windows x64](https://github.com/carlosvictorodrigues/enviar-para-mim/releases/latest/download/Enviar-para-mim-Windows-x64.zip)** · [Instalação](#configuração-inicial) · [Atalhos pelo QR](#instalar-pelo-qr) · [Privacidade](#acesso-e-privacidade)
+
+O envio passa pela sua rede privada do Tailscale. O histórico fica no computador por padrão. O Google Drive é opcional. O PC precisa estar ligado e o aplicativo deve estar rodando na bandeja.
+
+A primeira versão foi testada com um desktop Windows e um iPhone. O suporte a dois PCs foi testado em simulação e ainda precisa de validação com um notebook físico.
 
 ## No dia a dia
 
@@ -13,22 +19,28 @@ Envie textos, imagens e arquivos entre o iPhone e um PC Windows. Abra o históri
 
 ## Configuração inicial
 
-1. Instale o [Tailscale no Windows](https://tailscale.com/download/windows) e [no iPhone](https://tailscale.com/docs/install/ios). Use a mesma conta pessoal, permita a configuração VPN no iOS e deixe ambos conectados. Não precisa selecionar nó de saída nem ativar o compartilhamento Taildrop. Se o nome do computador não resolver, verifique [MagicDNS](https://tailscale.com/docs/features/magicdns).
-2. Extraia o ZIP inteiro em uma pasta. Execute **Instalar.cmd**. O pacote de teste não tem assinatura digital. Use apenas uma cópia de procedência conhecida. O aplicativo roda na conta do usuário, sem instalação de serviço próprio.
-3. Para sincronizar, selecione uma pasta privada como **Meu Drive** no [Drive para computador](https://support.google.com/drive/answer/10838124?hl=pt-BR). O aplicativo cria a subpasta **Enviar para mim**. Cancelar usa armazenamento local na primeira instalação. Em uma atualização, mantém a escolha anterior.
-4. No computador, abra **Enviar para mim → Configurar iPhone**. Escaneie o primeiro QR com a câmera do celular. Abra no Safari em aba comum, fora da navegação privada.
-5. No Safari, use **Compartilhar → Adicionar à Tela de Início**. Deixe **Abrir como App da Web** desligado, se disponível, para reutilizar o acesso salvo no Safari. Se perder o acesso, escaneie o QR novamente no mesmo navegador. O endereço limpo sozinho não autoriza um aparelho novo.
-6. Para incluir um notebook mais tarde, siga a seção **Usar os mesmos gestos em dois PCs**. A sincronização do histórico é opcional. Se quiser usá-la, selecione a mesma pasta do Drive nos dois dispositivos. Ela ocorre em segundo plano e pode demorar. Cada painel no Safari continua vinculado ao PC cujo QR você abriu.
+Você precisa de um PC Windows x64, de um iPhone com o app Atalhos e de internet na instalação. O instalador prepara o Python automaticamente em uma pasta temporária.
 
-O [Tailscale mantém a VPN ativa por padrão](https://tailscale.com/docs/features/client/ios-vpn-on-demand) enquanto estiver ligado. Se você tiver regras personalizadas, confira **Perfil → VPN On Demand** e use **Always** em Wi-Fi e Cellular para conexão contínua. Não abra portas no roteador. Não use Funnel.
+### Conectar os aparelhos
+
+1. Instale o [Tailscale no Windows](https://tailscale.com/download/windows) no local padrão e faça login.
+2. Instale o [Tailscale no iPhone](https://tailscale.com/docs/install/ios) e entre com a mesma conta pessoal. Autorize o perfil de VPN. Confira se o computador aparece na lista do iPhone e mantenha os dois conectados.
+3. Para manter a conexão em Wi-Fi e dados móveis, confira [VPN On Demand](https://tailscale.com/docs/features/client/ios-vpn-on-demand). Não é preciso usar nó de saída, abrir portas no roteador nem ativar o Funnel.
+
+### Instalar no Windows
+
+1. Baixe o [ZIP de instalação](https://github.com/carlosvictorodrigues/enviar-para-mim/releases/latest/download/Enviar-para-mim-Windows-x64.zip) e extraia a pasta inteira. Para atualizar, use uma pasta nova e escolha **Sair** no ícone da bandeja antes de instalar.
+2. Execute **Instalar.cmd**. Aguarde o preparo do aplicativo. O instalador baixa o [uv](https://docs.astral.sh/uv/), o Python e as dependências. Confere o SHA-256 do uv e os hashes dos pacotes em `requirements.txt`. O executável gerado localmente não tem assinatura digital. O instalador não pede credenciais do Google nem do Tailscale.
+3. Quando aparecer a seleção de pasta, clique em **Cancelar** para manter o histórico local na primeira instalação. Para sincronizar, escolha uma pasta privada no [Drive para computador](https://support.google.com/drive/answer/10838124?hl=pt-BR). O aplicativo cria a subpasta **Enviar para mim**. Cancelar durante uma atualização preserva a escolha anterior.
+4. Na tela **Configurar iPhone**, siga [Instalar pelo QR](#instalar-pelo-qr). Para reabrir a tela, use o menu do ícone na bandeja do Windows.
+
+Para consultar o histórico no iPhone, use uma aba comum no Safari. Em **Compartilhar → Adicionar à Tela de Início**, deixe **Abrir como App da Web** desligado, se disponível, para manter o acesso salvo no Safari. Se perder o acesso, abra um novo QR. Os gestos funcionam sem abrir o Safari depois da configuração.
+
+### Se o QR não aparecer
+
+Confira a conta nos dois aparelhos, o [MagicDNS](https://tailscale.com/docs/features/magicdns) e a instalação em `%ProgramFiles%\Tailscale`. Com o aplicativo aberto, use `tailscale status` e [`tailscale serve status`](https://tailscale.com/docs/reference/tailscale-cli/serve) no PowerShell. O aplicativo usa a porta 41853 no Tailscale e encaminha para 127.0.0.1 na porta 41854. Verifique se já há outro serviço usando a porta 41853. Se o acesso ao Serve depender de uma aprovação na sua rede, consulte o administrador. Não publique a saída desses comandos, QR codes ou links privados.
 
 ## Atalhos e menu Compartilhar
-
-### Atualizar só o EPM Enviar
-
-Se a versão 3 já está configurada, escaneie o primeiro QR e faça apenas o passo 1 no Safari. Abra o download mais recente de **EPM Enviar** (versão 4) e escolha **Substituir**. Mantenha **EPM Receber** (versão 3) e o arquivo de configuração. Se usa a reserva do notebook, marque essa opção antes do download para manter o mesmo modo.
-
-O botão de execução e os dois toques leem a área de transferência explicitamente. Pelo menu Compartilhar o atalho envia o item escolhido. Se nada estiver copiado, o envio direto para com um aviso.
 
 ### Instalar pelo QR
 
@@ -40,11 +52,17 @@ O botão de execução e os dois toques leem a área de transferência explicita
 
 O [Shortcuty](https://github.com/Shortcuty/Signing-Server-API-Documentation) assinou os dois modelos genéricos nas variantes padrão e com reserva. A padrão funciona sem o atalho EPM Online. O aplicativo entrega os arquivos pelo próprio PC e não consulta o serviço durante a instalação ou as transferências. O arquivo privado **EnviarParaMim-v3.txt** (ou **EnviarParaMim-v3-reserva.txt** no modo com reserva) na pasta do Atalhos contém os endereços dos dois gestos e pode sincronizar pelo iCloud Drive. Não compartilhe o arquivo. Para mudar o PC, repita a configuração pelo QR. O novo perfil substitui o anterior. Para invalidar os acessos, veja **Acesso e privacidade**.
 
+### Atualizar só o EPM Enviar
+
+Se a versão 3 já está configurada, escaneie o primeiro QR e faça apenas o passo 1 no Safari. Abra o download mais recente de **EPM Enviar** (versão 4) e escolha **Substituir**. Mantenha **EPM Receber** (versão 3) e o arquivo de configuração. Se usa a reserva do notebook, marque essa opção antes do download para manter o mesmo modo.
+
+O botão de execução e os dois toques leem a área de transferência explicitamente. Pelo menu Compartilhar o atalho envia o item escolhido. Se nada estiver copiado, o envio direto para com um aviso.
+
 ### Configuração manual
 
 Para manter os atalhos anteriores ou se a importação falhar, abra **Configuração manual** na mesma tela do Safari. Use **Copiar envio** e **Copiar recebimento** e cole cada endereço no atalho correspondente. Mantenha os links em segredo.
 
-### Enviar ao PC com dois toques ou pelo menu Compartilhar
+#### Enviar ao PC com dois toques ou pelo menu Compartilhar
 
 Se os dois toques já funcionam, mantenha o endereço, o método e o gesto. Edite o atalho original em **Atalhos → …**.
 
@@ -56,7 +74,7 @@ Se os dois toques já funcionam, mantenha o endereço, o método e o gesto. Edit
 
 A Apple documenta [Mostrar ao Compartilhar](https://support.apple.com/pt-br/guide/shortcuts/apd163eb9f95/9.0/ios/26) e [a entrada quando não há conteúdo compartilhado](https://support.apple.com/en-euro/guide/shortcuts/apd8195f96d6/ios).
 
-### Receber do PC com três toques
+#### Receber do PC com três toques
 
 1. Use **URL** com o link de recebimento `/c/`. O endereço antigo com `/r/` continua restrito ao último texto enviado.
 2. Use **Obter Conteúdo de URL** em **GET**. Apague a ação amarela **Obter Texto** se houver.
@@ -123,31 +141,31 @@ Em **Preferências → Limpeza automática**, escolha 7, 30 ou 90 dias. Confira 
 - Só envie conteúdo que pretende guardar. Textos ficam no histórico, inclusive no Drive quando configurado. O Drive recebe os itens sem criptografia adicional do aplicativo. Por padrão, o histórico não expira. Excluir na interface propaga a exclusão aos outros PCs sincronizados. A lixeira e as versões do Drive podem reter cópias.
 - O aplicativo aceita apenas envios explícitos. O atalho depende da função de cópia do programa ativo. Alguns editores copiam a linha inteira se nada estiver selecionado, por isso selecione o trecho antes de enviar. O conteúdo enviado com dois toques substitui a área de transferência do Windows. Não abra arquivos desconhecidos. Para conteúdo sensível, considere também o histórico da área de transferência do Windows.
 - A interface local usa a porta 41854 em loopback. O acesso remoto usa [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) na porta 41853, com HTTP dentro do túnel criptografado do Tailscale. O aplicativo confere o endereço de origem de dispositivos iOS e de computadores pareados da mesma conta e chaves privadas distintas para painel, envio e recebimento. A URL de cada atalho contém uma chave. Não envie URLs, QR codes ou capturas da configuração a outras pessoas.
-- Para invalidar todos os QR codes, encerre o aplicativo e renomeie `%LOCALAPPDATA%\EnviarParaMim\acesso.bin` antes de reabri-lo. Os códigos são protegidos no Windows com DPAPI. O navegador mantém a chave do painel no armazenamento local do site.
+- Para invalidar os links de um PC, encerre o aplicativo nesse PC e renomeie `%LOCALAPPDATA%\EnviarParaMim\acesso.bin` antes de reabri-lo. Os códigos são protegidos no Windows com DPAPI. O navegador mantém a chave do painel no armazenamento local do site. Se houver dois PCs pareados, revogue também a reserva em **Preferências → Somente este PC** no notebook e depois no desktop. Refaça o pareamento e a ativação se quiser voltar a usá-los.
 - Os arquivos recebidos com dois toques também ficam em uma cópia local para permitir colar no Windows. Imagens de até 40 megapixels em formatos compatíveis ficam disponíveis para colar em editores. As demais ficam disponíveis como arquivo. O limite por texto é de 1 MiB. Os arquivos dependem do espaço disponível, da rede e da memória do navegador ao baixar. Para arquivos muito grandes, prefira [Taildrop](https://tailscale.com/docs/features/taildrop) ou o Drive. Se o PC estiver desligado, salve o arquivo diretamente no Drive fora da pasta gerenciada ou use o painel de um PC ligado.
 
 ## Inicialização e remoção
 
-A instalação manual pelo comando abaixo habilita início automático. Saia do aplicativo antes de reinstalar.
+O instalador padrão não ativa o início automático. Para ativá-lo ao instalar, saia do aplicativo e execute o comando abaixo no PowerShell dentro da pasta extraída.
 
 ```powershell
-.\Instalar.ps1 -EscolherDrive -IniciarComWindows
+powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\Preparar.ps1 -Instalar -IniciarComWindows
 ```
 
 Para retirar a inicialização automática, pressione **Win + R**, digite `shell:startup` e remova apenas o atalho **Enviar para mim**. Para desinstalar, saia pelo ícone, remova os atalhos da área de trabalho e de `shell:sendto` e a pasta `app` em `%LOCALAPPDATA%\EnviarParaMim`. Confira se existem dados pendentes antes de limpar o restante. A pasta no Drive é independente.
 
 ## Desenvolvimento
 
-Use Windows x64 e Python 3.12. Execute na raiz do projeto.
+Para gerar o kit em uma extração limpa sem instalar, execute `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Preparar.ps1`. Para desenvolver, use Windows x64 e Python 3.12. Execute na raiz do projeto.
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.txt
+.\.venv\Scripts\python -m pip install --only-binary=:all: --require-hashes -r requirements.txt
 .\.venv\Scripts\python -m pytest -q
 .\.venv\Scripts\ruff check .
 .\.venv\Scripts\pyinstaller --noconfirm EnviarParaMim.spec
 Copy-Item Instalar.ps1,Instalar.cmd,README.md dist
 ```
 
-O diretório `dist` contém o kit para instalação. Compartilhe apenas o kit ou o código. A pasta de dados local contém chaves e histórico privados.
+O diretório `dist` contém o kit para instalação. A distribuição pública usa o código com o instalador. As bibliotecas baixadas para a compilação têm licenças próprias. A pasta de dados local contém chaves e histórico privados.
 

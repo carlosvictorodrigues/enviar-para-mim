@@ -34,5 +34,22 @@ summary:focus-visible{outline:2px solid #114cb7;outline-offset:2px}
 <p>No iPhone, abra <b>Ajustes → Acessibilidade → Toque → Tocar Atrás</b>.</p>
 <p><b>Toque Duplo</b> → Enviar ao PC<br><b>Toque Triplo</b> → Receber do PC</p>
 <p>Se apenas editou os atalhos, os gestos continuam associados.</p></details>
-<small>Também é possível copiar cada endereço pelo QR da respectiva seção. Na câmera, mantenha o dedo sobre o link e escolha Copiar Link. Confira se começa com <b>http://</b>. Mantenha o PC ligado com o aplicativo em execução.</small>
-<small>Mantenha códigos e links em segredo. Antes dos dois toques, copie outro conteúdo para evitar enviar o link ao histórico e ao Drive. O toque triplo lê o que estiver copiado no PC. Para desativar, desmarque “Permitir toque triplo” no ícone do Windows.</small></html>
+<details><summary>Usar o notebook quando o desktop estiver desligado</summary>
+<p>Opcional. Faça este ajuste uma vez, quando tiver os dois PCs. Mantenha os mesmos atalhos e gestos.</p>
+<ol>
+<li>Instale ou atualize o aplicativo nos dois PCs. Deixe ambos desbloqueados e conectados ao Tailscale na mesma conta do iPhone.</li>
+<li>No notebook, abra <b>Preferências → Usar como segundo PC</b>. Selecione o desktop e gere o código. No desktop, abra <b>Preferências → Escolher automaticamente</b>, selecione o notebook e use o código em até 5 minutos.</li>
+<li>Reabra <b>Configurar iPhone</b> no desktop e escaneie o primeiro QR. No Safari, procure <b>Dois computadores</b>.</li>
+</ol>
+<p><b>No iPhone, repita nos dois atalhos</b></p>
+<ol>
+<li>Antes da ação URL, adicione <b>Tailscale → Find Devices</b>. Exija <b>Todos</b> os filtros. Use <b>Name</b> igual ao nome do desktop mostrado em Dois computadores e marque <b>Is Online</b>.</li>
+<li>Adicione <b>Se</b>. Quando o resultado de Find Devices tiver qualquer valor, use a <b>URL</b> atual do desktop. Mova essa ação para antes de <b>Senão</b>.</li>
+<li>Entre <b>Senão</b> e <b>Fim Se</b>, adicione uma ação <b>URL</b>. Em Enviar ao PC, cole o link de <b>Copiar envio do notebook</b>. Em Receber do PC, use <b>Copiar recebimento do notebook</b>.</li>
+<li>Depois de <b>Fim Se</b>, mantenha uma única ação <b>Obter Conteúdo de URL</b>. Escolha <b>Resultado de Se</b> como endereço. Preserve o POST com <b>item</b> e <b>Entrada do Atalho</b> no envio, e o GET com cópia direta no recebimento.</li>
+</ol>
+<p>Com ambos online, o desktop escolhe o PC desbloqueado usado mais recentemente. Com o desktop offline, o iPhone acessa o notebook desbloqueado diretamente. Se o estado do Tailscale estiver atrasado ou o aplicativo estiver fechado no desktop online, o gesto pode falhar.</p>
+<p>Para revogar os links de reserva, escolha <b>Somente este PC</b> no notebook. Se refizer o pareamento, atualize os dois links.</p>
+</details>
+<small>Para copiar os links do PC desta tela, use também os QR das seções de envio e recebimento. Na câmera, mantenha o dedo sobre o link e escolha Copiar Link. Confira se começa com <b>http://</b>. Mantenha o aplicativo aberto no PC que vai usar.</small>
+<small>Mantenha códigos e links em segredo. Antes dos dois toques, copie outro conteúdo para evitar enviar o link ao histórico e ao Drive. O toque triplo lê o que estiver copiado no PC. Para desativar, desmarque “Permitir toque triplo” no ícone de cada PC.</small></html>

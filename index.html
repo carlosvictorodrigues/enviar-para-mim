@@ -105,6 +105,8 @@ iframe{width:100%;height:calc(91vh - 70px);height:calc(91dvh - 70px);border:0;di
 .settings output{display:block;font-size:24px;font-weight:600;letter-spacing:3px;color:var(--link)}
 .settings textarea{display:block;width:100%;resize:none;border:1px solid var(--line);border-radius:8px;margin:8px 0}
 .settings .feedback:empty{display:none}
+#backupReady button{display:flex;margin:8px 0;width:100%}
+#backupReady b{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -178,6 +180,7 @@ iframe{width:100%;height:calc(91vh - 70px);height:calc(91dvh - 70px);border:0;di
 <label id="codeLabel">Código do segundo PC<input id="digits" autocomplete="off" inputmode="numeric" maxlength="8" placeholder="8 dígitos"></label>
 <output id="code"></output></div>
 <button id="connect">Salvar escolha</button>
+<button id="pairGuide" hidden>Configurar iPhone</button>
 <p class="feedback" id="pcResult" role="status"></p>
 </section>
 <section><h3>Limpeza automática</h3>
@@ -191,6 +194,17 @@ iframe{width:100%;height:calc(91vh - 70px);height:calc(91dvh - 70px);border:0;di
 <button id="linkSend">Copiar envio</button></section>
 <section><h3>Receber do PC</h3><p>Três toques. Cole o link na ação URL. Use GET e copie o resultado diretamente para a área de transferência.</p>
 <button id="linkRead">Copiar recebimento</button></section>
+<section id="twoPC" hidden>
+<h3>Dois computadores</h3>
+<p id="backupStatus" role="status"></p>
+<div id="backupReady" hidden>
+<p>Em cada atalho, antes da URL, adicione <b>Find Devices</b> do Tailscale. Use todos os filtros abaixo.</p>
+<p>Nome igual a <b id="desktopName"></b><br>Estado <b>Is Online</b></p>
+<p>Adicione <b>Se</b> e teste se a busca tem algum valor. Mova a URL atual para dentro de <b>Se</b>. Em <b>Senão</b>, adicione uma ação URL com o link correspondente de <b id="notebookName"></b>.</p>
+<button id="backupSend">Copiar envio do notebook</button>
+<button id="backupRead">Copiar recebimento do notebook</button>
+<p>Depois de <b>Fim Se</b>, use <b>Resultado de Se</b> como endereço em <b>Obter Conteúdo de URL</b>. Mantenha os demais campos e os gestos.</p>
+</div></section>
 <section><p id="linkMsg" role="status">Copie um link por vez. Mantenha os endereços em segredo.</p>
 <textarea id="address" aria-label="Endereço privado" rows="3" readonly hidden></textarea>
 <a href="shortcuts://">Abrir Atalhos</a></section></dialog>
@@ -399,7 +413,19 @@ async function openLinks(code){
   }
   $('linkSend').onclick=()=>copy(links.send);
   $('linkRead').onclick=()=>copy(links.read);
-  box.onclose=()=>{clearTimeout(timer);box.onclose=null;field.value='';field.hidden=true;$('linkRead').onclick=$('linkSend').onclick=null};
+  $('twoPC').hidden=!links.desktop;
+  $('backupReady').hidden=!links.notebook;
+  $('backupStatus').textContent=links.notebook?'Quando o desktop estiver offline, o iPhone usará o notebook.':'Para obter os links do notebook, atualize e desbloqueie os dois PCs. Reabra Configurar iPhone no desktop e leia o novo QR.';
+  if(links.notebook){
+   $('desktopName').textContent=links.desktop;
+   $('notebookName').textContent=links.notebook.name;
+   $('backupSend').onclick=()=>copy(links.notebook.send);
+   $('backupRead').onclick=()=>copy(links.notebook.read);
+  }
+  box.onclose=()=>{
+   clearTimeout(timer);box.onclose=null;field.value='';field.hidden=true;
+   for(const id of ['linkSend','linkRead','backupSend','backupRead'])$(id).onclick=null;
+  };
   box.showModal();
  }catch{toast('Para configurar os atalhos, reabra Configurar iPhone no PC e escaneie o novo QR.')}
 }
@@ -412,12 +438,13 @@ function daysPreview(){
 function pcForm(){
  const role=$('role').value,auto=role==='auto',other=$('peer').value,b=settings.bridge;
  const same=b.mode===role&&b.peer===other;
+ $('pairGuide').hidden=!(same&&b.paired&&auto);
  $('linkPC').hidden=role==='off';$('codeLabel').hidden=!auto;
  $('digits').value='';$('code').textContent=role==='receive'&&same?b.code:'';
- $('roleHelp').textContent=auto?'Use no PC do endereço salvo no iPhone. Ele precisa ficar ligado. O PC desbloqueado usado por último recebe os gestos. Digite o código gerado no segundo PC.':'No notebook, selecione o PC do iPhone e gere um código. Digite-o no outro PC em até 5 minutos. O pareamento permite que aquele PC leia e substitua sua área de transferência com o notebook desbloqueado.';
+ $('roleHelp').textContent=auto?'Digite o código gerado no notebook. Quando os dois PCs estiverem online, os gestos usam o desbloqueado com atividade mais recente. Para usar o notebook sozinho, configure os links de reserva no iPhone depois de parear.':'No notebook, selecione o PC do iPhone e gere um código. Digite-o no outro PC em até 5 minutos. O pareamento autoriza o outro PC e o iPhone configurado a ler e substituir o conteúdo copiado no notebook desbloqueado.';
  $('connect').textContent=auto?'Parear':role==='off'?'Usar só este PC':'Gerar código';
  $('connect').disabled=role==='off'?b.mode==='off':!other||!!$('code').textContent;
- $('pcResult').textContent=same&&b.paired?'Pareado. Para desfazer, escolha Somente este PC.':role!=='off'&&!other?'Nenhum outro Windows nesta conta do Tailscale.':'';
+ $('pcResult').textContent=same&&b.paired?(auto?'Pareado. Abra Configurar iPhone e leia o primeiro QR para adicionar os links de reserva.':'Pareado. Para revogar o acesso e os links de reserva, escolha Somente este PC.'):role!=='off'&&!other?'Nenhum outro Windows nesta conta do Tailscale.':'';
 }
 function showPC(b){
  settings.bridge=b;$('pcs').hidden=!b;if(!b)return;
@@ -439,6 +466,7 @@ setInterval(async()=>{
   }
  }catch{}finally{pairingCheck=false}
 },2000);
+$('pairGuide').onclick=()=>{$('options').close();$('setup').click()};
 $('prefs').onclick=async()=>{
  try{settings=await (await call('/options')).json();$('days').value=settings.days;daysPreview();showPC(settings.bridge);$('options').showModal()}catch(e){problem(e)}
 };
@@ -462,7 +490,7 @@ $('connect').onclick=async()=>{
   if(current.paired&&!confirm('Desfazer o pareamento atual deste PC e aplicar a nova escolha?')){showPC(current);return}
   const b=await (await call('/options','POST',JSON.stringify({mode,peer,code}))).json();
   showPC(b);
-  if(mode==='off')$('pcResult').textContent='Os gestos usam apenas este PC.';
+  if(mode==='off')$('pcResult').textContent=current.mode==='receive'?'Links de reserva revogados. Retire a alternativa do notebook nos atalhos do iPhone.':'Pareamento desativado aqui. Para revogar a reserva, escolha Somente este PC no notebook e retire a alternativa dos atalhos.';
  }catch{$('connect').disabled=false;$('pcResult').textContent='Confira o código, o computador escolhido e o Tailscale nos dois PCs.'}
 };
 $('setup').onclick=async()=>{

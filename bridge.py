@@ -1,8 +1,10 @@
 """Escolha de computador por gesto. Somente entre dois PCs pareados explicitamente."""
 
 import asyncio
+import base64
 import hmac
 import json
+import re
 import secrets
 import time
 from dataclasses import dataclass
@@ -101,6 +103,52 @@ class Bridge:
                 raise web.HTTPBadRequest()
             return web.json_response(self.info())
 
+    def phone_key(self, local_secret, phone, action):
+        """Link direto para um único iPhone. Revogar o par invalida os links de reserva."""
+        if self.mode != "receive" or not self.key or not phone:
+            return None
+        msg = f"direct-v1:{self.key}:{phone}:{action}".encode()
+        digest = hmac.digest(local_secret.encode(), msg, "sha256")
+        return base64.urlsafe_b64encode(digest).decode().rstrip("=")
+
+    async def phone_links(self, phone):
+        """Só consultado na configuração de uso único. Nenhum histórico ou conteúdo trafega."""
+        other = self.peers.get(self.peer)
+        key = self.key
+        if self.mode != "auto" or not key or not other or self.idle() is None:
+            return None
+        headers = {"Host": other.host, "Authorization": "Bearer " + key, "X-Phone": phone}
+        try:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=4)) as client:
+                async with client.post(
+                    "http://" + other.address + "/bridge/links",
+                    headers=headers,
+                    allow_redirects=False,
+                ) as r:
+                    if r.status != 200:
+                        return None
+                    tokens = await r.json()
+        except (aiohttp.ClientError, TimeoutError, ValueError):
+            return None
+        if (
+            self.key != key
+            or self.idle() is None
+            or other != self.peers.get(self.peer)
+            or not isinstance(tokens, dict)
+            or not all(
+                isinstance(tokens.get(k), str) and re.fullmatch(r"[A-Za-z0-9_-]{43}", tokens[k])
+                for k in ("send", "read")
+            )
+        ):
+            return None
+        # O destino vem do Tailscale local, nunca de uma URL recebida na resposta.
+        url = "http://" + other.host
+        return {
+            "name": other.name,
+            "send": url + "/s/" + tokens["send"],
+            "read": url + "/c/" + tokens["read"],
+        }
+
     def authorized_host(self, ip):
         other = self.peers.get(self.peer)
         return self.mode == "receive" and other and ip in other.ips
@@ -134,6 +182,14 @@ class Bridge:
             return web.json_response({"idle": idle})
         if idle is None:
             raise web.HTTPForbidden()
+        if req.path == "/bridge/links":
+            phone = req.headers["X-Phone"]
+            return web.json_response(
+                {
+                    action: self.phone_key(service.keys["local"], phone, action)
+                    for action in ("send", "read")
+                }
+            )
         if req.path == "/bridge/read" and not service.paused.exists() and service.read_clip:
             return await service.current(req)
         if req.path == "/bridge/send":

@@ -106,22 +106,28 @@ class Service:
         req[IS_LOCAL] = local
         if req.headers.get("Origin") not in (None, "http://" + host):
             return error(403, "Origem não permitida.")
+        node = self.phones.get(peer) if not local else None
+        key = req.match_info.get("key", "")
+        direct = False
+        if node and self.bridge and req.path.startswith(("/s/", "/c/")):
+            action = "read" if req.path.startswith("/c/") else "send"
+            fallback = self.bridge.phone_key(self.keys["local"], node, action)
+            direct = bool(fallback and eq(key, fallback))
+            if direct and self.bridge.idle() is None:
+                return error(403, "Desbloqueie o computador de destino.")
         if req.path.startswith("/c/"):
-            node = self.phones.get(peer) if not local else None
             if (
                 not node
                 or self.read_clip is None
                 or self.paused.exists()
-                or not eq(req.match_info.get("key", ""), self.live_key(node))
+                or not (direct or eq(key, self.live_key(node)))
                 or req.headers.get("Sec-Fetch-Mode") == "navigate"
                 or "prefetch" in req.headers.get("Purpose", "").lower()
             ):
                 return error(403, "Recebimento indisponível.")
         elif req.path.startswith(("/s/", "/r/")):
-            if local or not eq(
-                req.match_info.get("key", ""),
-                self.keys["push" if req.path.startswith("/s/") else "pull"],
-            ):
+            expected = self.keys["push" if req.path.startswith("/s/") else "pull"]
+            if local or not (direct or eq(key, expected)):
                 return error(403, "Atalho inválido.")
         elif (
             not bridge
@@ -138,6 +144,7 @@ class Service:
             resp = None
             if (
                 self.bridge
+                and not direct
                 and not local
                 and (
                     (req.method == "GET" and req.path.startswith("/c/"))
@@ -222,14 +229,19 @@ class Service:
         ):
             raise web.HTTPForbidden()
         self.ticket = ""
-        url = "http://" + self.remote
-        return web.json_response(
-            {
-                "seconds": max(1, int(self.deadline - time.monotonic())),
-                "send": url + "/s/" + self.keys["push"],
-                "read": url + "/c/" + self.live_key(self.phones[peer]),
-            }
-        )
+        host, node, deadline = self.remote, self.phones[peer], self.deadline
+        url = "http://" + host
+        result = {
+            "send": url + "/s/" + self.keys["push"],
+            "read": url + "/c/" + self.live_key(node),
+        }
+        if self.bridge and self.bridge.mode == "auto" and self.bridge.key:
+            result["desktop"] = host.split(".")[0]
+            result["notebook"] = await self.bridge.phone_links(node)
+        if host != self.remote or self.phones.get(peer) != node or time.monotonic() >= deadline:
+            raise web.HTTPForbidden()
+        result["seconds"] = max(1, int(deadline - time.monotonic()))
+        return web.json_response(result)
 
     async def setup(self, req):
         if not self.remote or not self.phones:

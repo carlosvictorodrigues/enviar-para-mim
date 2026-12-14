@@ -18,7 +18,7 @@ Envie textos, imagens e arquivos entre o iPhone e um PC Windows. Abra o históri
 3. Para sincronizar, selecione uma pasta privada como **Meu Drive** no [Drive para computador](https://support.google.com/drive/answer/10838124?hl=pt-BR). O aplicativo cria a subpasta **Enviar para mim**. Cancelar usa armazenamento local na primeira instalação. Em uma atualização, mantém a escolha anterior.
 4. No computador, abra **Enviar para mim → Configurar iPhone**. Escaneie o primeiro QR com a câmera do celular. Abra no Safari em aba comum, fora da navegação privada.
 5. No Safari, use **Compartilhar → Adicionar à Tela de Início**. Deixe **Abrir como App da Web** desligado, se disponível, para reutilizar o acesso salvo no Safari. Se perder o acesso, escaneie o QR novamente no mesmo navegador. O endereço limpo sozinho não autoriza um aparelho novo.
-6. Para outro PC, repita a instalação escolhendo a mesma pasta do Drive e escaneie o QR desse PC. Salve cada atalho com o nome do computador. Cada painel depende do PC correspondente. O Drive sincroniza o histórico em segundo plano e pode demorar. O texto enviado pelo iPhone altera a área de transferência somente do PC escolhido.
+6. Para incluir um notebook mais tarde, siga a seção **Usar os mesmos gestos em dois PCs**. A sincronização do histórico é opcional. Se quiser usá-la, selecione a mesma pasta do Drive nos dois dispositivos. Ela ocorre em segundo plano e pode demorar. Cada painel no Safari continua vinculado ao PC cujo QR você abriu.
 
 O [Tailscale mantém a VPN ativa por padrão](https://tailscale.com/docs/features/client/ios-vpn-on-demand) enquanto estiver ligado. Se você tiver regras personalizadas, confira **Perfil → VPN On Demand** e use **Always** em Wi-Fi e Cellular para conexão contínua. Não abra portas no roteador. Não use Funnel.
 
@@ -47,17 +47,45 @@ A Apple documenta [Mostrar ao Compartilhar](https://support.apple.com/pt-br/guid
 
 Na primeira configuração, associe cada atalho em **Ajustes → Acessibilidade → Toque → Tocar Atrás**. Ao editar os atalhos existentes, mantenha as associações.
 
-## Usar o mesmo par de gestos para dois PCs
+## Usar os mesmos gestos em dois PCs
 
-Instale esta versão nos dois computadores. Deixe o Tailscale ativo na mesma conta. Escolha como principal o PC do endereço já salvo no iPhone. Ele precisa estar ligado, conectado e com o receptor aberto, mesmo quando o outro PC for o destino. O pareamento é opcional e independente do Drive.
+Se usa só o desktop, pode deixar esta configuração para depois. Quando incluir o notebook, faça o pareamento e edite uma vez os dois atalhos existentes. Os gestos continuam os mesmos. O Drive é opcional.
+
+### Parear quando tiver os dois PCs
+
+O desktop é o PC cujo endereço já está nos atalhos do iPhone. Instale ou atualize esta versão nos dois PCs antes de parear. Se o aplicativo já estiver rodando, escolha **Sair** no ícone da bandeja antes de reinstalar. Deixe os dois desbloqueados, com o aplicativo aberto e o Tailscale conectado à mesma conta do iPhone.
 
 1. No notebook, abra **Preferências → Usar como segundo PC**. Escolha o desktop e clique em **Gerar código**.
 2. No desktop, abra **Preferências → Escolher automaticamente**. Selecione o notebook, digite os oito dígitos em até cinco minutos e clique em **Parear**.
-3. Use os gestos normalmente. Para conferir, copie textos diferentes em cada PC e teste o toque triplo depois de usar cada um.
+3. No desktop, abra **Configurar iPhone** e escaneie o primeiro QR com o iPhone. No Safari, localize **Dois computadores**. A seção mostra o nome do desktop no Tailscale e os dois endereços de reserva do notebook. Copie um de cada vez ao editar os atalhos. Se os botões expirarem, reabra a configuração no desktop e escaneie o novo QR.
 
-O principal consulta a atividade de teclado e mouse do segundo PC pelo Tailscale quando o atalho é usado. Entre PCs desbloqueados, vence o mais recente. Em empate de até 250 ms, prevalece o principal. Se o outro estiver bloqueado, offline ou não responder à consulta, o principal desbloqueado atende. Se ambos estiverem bloqueados, o modo automático recusa o pedido. Depois de começar a transferência, o receptor nunca reenvia para outro PC. Essa escolha se aplica aos atalhos de envio e recebimento atuais, inclusive pelo menu Compartilhar. O painel segue vinculado ao endereço aberto.
+### Permitir que o iPhone use o notebook com o desktop desligado
 
-Pareie apenas PCs pessoais de confiança. O pareamento autoriza o principal a ler e substituir a área de transferência do segundo PC desbloqueado. A chave de pareamento fica protegida pelo Windows em cada máquina. Para revogar o acesso, escolha **Somente este PC** no segundo computador. Repita no principal para desligar a consulta.
+O pareamento por si só funciona enquanto o desktop estiver acessível. Para usar o notebook sozinho, abra **Atalhos → …** no iPhone e siga estes passos em **Enviar ao PC** e depois em **Receber do PC**.
+
+1. Antes da ação **URL** atual, insira [**Tailscale → Find Devices**](https://tailscale.com/docs/features/mac-ios-shortcuts#find-devices). Escolha **Todos** os filtros. Defina **Name** igual ao nome do desktop exibido em **Dois computadores** e marque **Is Online**.
+2. Adicione a [ação **Se**](https://support.apple.com/guide/shortcuts/use-if-actions-apd83dcd1b51/ios). Escolha o resultado de **Find Devices** e a condição **tem qualquer valor**. Mova a ação **URL** original do desktop para entre **Se** e **Senão**.
+3. Entre **Senão** e **Fim Se**, adicione outra ação **URL**. Cole o link do notebook para aquele atalho, conforme a tabela.
+4. Deixe a única ação **Obter Conteúdo de URL** depois de **Fim Se**. No campo do endereço, selecione a variável **Resultado de Se**. Assim, apenas um dos computadores recebe o pedido do iPhone.
+
+| Atalho | Link de reserva em Senão | O que manter depois de Fim Se |
+| --- | --- | --- |
+| Enviar ao PC | **Copiar envio do notebook** | **POST → Formulário → Arquivo**, chave `item` e valor **Entrada do Atalho** |
+| Receber do PC | **Copiar recebimento do notebook** | **GET**, seguido de **Copiar Conteúdos do URL para Área de Transferência** |
+
+Mantenha **Receber** no início de **Enviar ao PC** com a opção de obter a área de transferência quando não houver entrada. Isso preserva o menu Compartilhar e os dois toques. Ao terminar, copie uma mensagem de teste para substituir o link privado na área de transferência.
+
+### Conferir o destino
+
+- **Só o desktop online.** Os gestos usam o desktop.
+- **Só o notebook online.** O iPhone usa o endereço de reserva e fala diretamente com o notebook. Deixe o notebook desbloqueado para enviar ou receber.
+- **Ambos online.** O iPhone chama o desktop. Ele consulta a atividade de teclado e mouse do notebook e escolhe o PC desbloqueado usado mais recentemente. O desktop tem preferência se a diferença for de até 250 ms ou se o notebook não responder à consulta. O modo automático recusa o pedido quando ambos estão bloqueados.
+
+Teste com um texto diferente em cada PC. Use os três toques depois de usar cada computador e confira qual texto chegou. Depois, com o desktop offline no Tailscale, confira o envio e o recebimento pelo notebook.
+
+O Tailscale pode demorar a atualizar o estado de conexão. Se o desktop ainda aparecer online depois de desligado ou se o aplicativo nele estiver fechado, o atalho poderá falhar. Aguarde a atualização ou reabra o aplicativo. Antes de tentar outra vez, confira se o item chegou. Uma transferência iniciada nunca é reenviada automaticamente ao outro PC.
+
+Pareie apenas PCs pessoais de confiança. O desktop passa a poder ler e substituir a área de transferência do notebook desbloqueado. A chave de pareamento fica protegida pelo Windows. Os links de reserva são específicos do iPhone e do pareamento. Para revogá-los, escolha **Somente este PC** no notebook. Repita no desktop para desligar a consulta. Se refizer o pareamento, atualize os links de reserva nos dois atalhos.
 
 ## Limpeza do histórico
 
@@ -65,7 +93,7 @@ Em **Preferências → Limpeza automática**, escolha 7, 30 ou 90 dias. Confira 
 
 ## Acesso e privacidade
 
-- O toque triplo lê a área de transferência atual do Windows sob demanda, sem gravá-la no histórico do aplicativo. O link é específico do dispositivo iOS. Evite usar o gesto com senhas copiadas. Para bloquear a leitura, desmarque **Permitir toque triplo** no menu do ícone. O PC bloqueado também impede a leitura.
+- O toque triplo lê a área de transferência atual do Windows sob demanda, sem gravá-la no histórico do aplicativo. O link é específico do dispositivo iOS. Evite usar o gesto com senhas copiadas. Para bloquear a leitura nos dois PCs, desmarque **Permitir toque triplo** no menu do ícone de cada um. O PC bloqueado também impede a leitura.
 - Só envie conteúdo que pretende guardar. Textos ficam no histórico, inclusive no Drive quando configurado. O Drive recebe os itens sem criptografia adicional do aplicativo. Por padrão, o histórico não expira. Excluir na interface propaga a exclusão aos outros PCs sincronizados. A lixeira e as versões do Drive podem reter cópias.
 - O aplicativo aceita apenas envios explícitos. O atalho depende da função de cópia do programa ativo. Alguns editores copiam a linha inteira se nada estiver selecionado, por isso selecione o trecho antes de enviar. O conteúdo enviado com dois toques substitui a área de transferência do Windows. Não abra arquivos desconhecidos. Para conteúdo sensível, considere também o histórico da área de transferência do Windows.
 - A interface local usa a porta 41854 em loopback. O acesso remoto usa [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) na porta 41853, com HTTP dentro do túnel criptografado do Tailscale. O aplicativo confere o endereço de origem de dispositivos iOS e de computadores pareados da mesma conta e chaves privadas distintas para painel, envio e recebimento. A URL de cada atalho contém uma chave. Não envie URLs, QR codes ou capturas da configuração a outras pessoas.

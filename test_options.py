@@ -1,4 +1,5 @@
 import json
+from urllib.parse import urlsplit
 
 import pytest
 from aiohttp import FormData, web
@@ -126,3 +127,101 @@ async def test_bridge(tmp_path):
         assert (await nb.post("/options", headers=PC, json={"mode": "off"})).status == 200
         assert not b.bridge.path.exists()
         assert await (await pc.get(read, headers=IOS)).text() == "desktop"
+
+
+@pytest.mark.asyncio
+async def test_independent_shortcuts(tmp_path):
+    # Simula os dois endereços da rede, com encaminhamento só durante o pareamento.
+    a = receiver(tmp_path / "desktop", "desktop", 5000)
+    b = receiver(tmp_path / "notebook", "notebook", 200)
+    b.keys["local"] = "local-b"
+    b.keys["push"] = "push-b"
+    pc_b = PC | {"Authorization": "Bearer local-b"}
+
+    @web.middleware
+    async def proxy(req, handler):
+        if req.path.startswith("/bridge/"):
+            req = req.clone(headers={**req.headers, "X-Forwarded-For": "192.0.2.2"})
+        return await handler(req)
+
+    b.app.middlewares.insert(0, proxy)
+    async with TestClient(TestServer(b.app)) as nb, TestClient(TestServer(a.app)) as pc:
+        b.bridge.peers = {"a": Computer("desktop", a.remote, "", ("192.0.2.2",), True)}
+        a.bridge.peers = {
+            "b": Computer("notebook", b.remote, f"127.0.0.1:{nb.port}", ("192.0.2.3",), True)
+        }
+        code = (
+            await (
+                await nb.post("/options", headers=pc_b, json={"peer": "a", "mode": "receive"})
+            ).json()
+        )["code"]
+        r = await pc.post(
+            "/options", headers=PC, json={"peer": "b", "mode": "auto", "code": code}
+        )
+        assert r.status == 200
+
+        async def get_links():
+            await pc.get("/setup", headers=PC)
+            return await (await pc.post("/links", headers=IOS, data=a.ticket)).json()
+
+        b.bridge.idle = lambda: None
+        assert (await get_links())["notebook"] is None
+        b.bridge.idle = lambda: 200
+        a.bridge.idle = lambda: None
+        assert (await get_links())["notebook"] is None
+        a.bridge.idle = lambda: 5000
+        links = await get_links()
+        assert links["desktop"] == "desktop"
+        second = links["notebook"]
+        assert second["name"] == "notebook"
+        assert all(urlsplit(second[k]).netloc == b.remote for k in ("send", "read"))
+        assert b.bridge.key not in json.dumps(links)
+        # O desktop e o notebook param. Cada um reinicia sozinho com a chave local.
+    for original, profile in ((a, links), (b, second)):
+        service = receiver(original.home, original.device, 100)
+        service.keys = original.keys
+        service.remote = original.remote
+        assert service.bridge.key and not service.bridge.peers
+        send, read = [urlsplit(profile[k]).path for k in ("send", "read")]
+        headers = {"Host": service.remote, "X-Forwarded-For": IOS["X-Forwarded-For"]}
+        copied = []
+        service.copy = lambda value, path: copied.append(Clip(text=value))
+        service.copy_files = lambda paths: copied.append(Clip(files=tuple(paths)))
+        service.read_clip = lambda: copied[-1]
+        async with TestClient(TestServer(service.app)) as c:
+            r = await c.post(send, headers=headers, data={"item": "olá"})
+            assert (
+                r.status == 200 and await (await c.get(read, headers=headers)).text() == "olá"
+            )
+            for name, kind, raw in [
+                ("foto.png", "image/png", b"imagem"),
+                ("doc.pdf", "application/pdf", b"pdf"),
+            ]:
+                data = FormData()
+                data.add_field("item", raw, filename=name, content_type=kind)
+                r = await c.post(send, headers=headers, data=data)
+                assert r.status == 200
+                r = await c.get(read, headers=headers)
+                assert r.content_type == kind and await r.read() == raw
+            assert len(copied) == len(service.store.all()) == 3
+            if original is a:
+                continue
+            service.phones["192.0.2.5"] = "another"
+            wrong = headers | {"X-Forwarded-For": "192.0.2.5"}
+            assert (await c.get(read, headers=wrong)).status == 403
+            assert (await c.post(send, headers=wrong, data="x")).status == 403
+            assert (await c.get(send.replace("/s/", "/c/"), headers=headers)).status == 403
+            assert (
+                await c.post(read.replace("/c/", "/s/"), headers=headers, data="x")
+            ).status == 403
+            service.paused.touch()
+            assert (await c.get(read, headers=headers)).status == 403
+            service.paused.unlink()
+            service.bridge.idle = lambda: None
+            assert (await c.get(read, headers=headers)).status == 403
+            assert (await c.post(send, headers=headers, data="x")).status == 403
+            service.bridge.idle = lambda: 100
+            assert (await c.post("/options", headers=pc_b, json={"mode": "off"})).status == 200
+            assert (await c.get(read, headers=headers)).status == 403
+            assert (await c.post(send, headers=headers, data="x")).status == 403
+            assert len(copied) == 3

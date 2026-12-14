@@ -175,25 +175,38 @@ def template(kind, *, backup=False):
         endpoint = getkey(config, kind)
     url = validated(endpoint, "s" if kind == "send" else "c")
     if kind == "send":
-        item = {
-            "WFItemType": 5,
-            "WFKey": text("item"),
-            "WFValue": {
-                "WFSerializationType": "WFTokenAttachmentParameterState",
-                "Value": attachment(INPUT),
-            },
-        }
-        form = {
-            "WFSerializationType": "WFDictionaryFieldValue",
-            "Value": {"WFDictionaryFieldValueItems": [item]},
-        }
-        action(
-            "downloadurl",
-            WFURL=url,
-            WFHTTPMethod="POST",
-            WFHTTPBodyType="Form",
-            WFFormValues=form,
-        )
+
+        def post(value):
+            item = {
+                "WFItemType": 5,
+                "WFKey": text("item"),
+                "WFValue": {
+                    "WFSerializationType": "WFTokenAttachmentParameterState",
+                    "Value": attachment(value),
+                },
+            }
+            form = {
+                "WFSerializationType": "WFDictionaryFieldValue",
+                "Value": {"WFDictionaryFieldValueItems": [item]},
+            }
+            response = action(
+                "downloadurl",
+                WFURL=url,
+                WFHTTPMethod="POST",
+                WFHTTPBodyType="Form",
+                WFFormValues=form,
+            )
+            require(getkey(response, "ok"), "O PC não confirmou o envio. Confira o histórico.")
+
+        # O gesto e o botão de execução não recebem uma entrada compartilhada.
+        # Mantenha o objeto original em cada ramo, inclusive imagens e arquivos.
+        direct = begin(INPUT, 101)
+        copied = action("getclipboard")
+        require(copied, "Copie um texto, uma imagem ou um arquivo antes de enviar.")
+        post(copied)
+        action("conditional", GroupingIdentifier=direct, WFControlFlowMode=1)
+        post(INPUT)
+        end(direct)
         action("nothing")
     else:
         data = action("downloadurl", WFURL=url, WFHTTPMethod="GET")
@@ -209,9 +222,7 @@ def template(kind, *, backup=False):
         if kind == "send"
         else ["WFWorkflowTypeShowInSearch"],
         "WFWorkflowHasShortcutInputVariables": True,
-        "WFWorkflowNoInputBehavior": {"Name": "WFWorkflowNoInputBehaviorGetClipboard"}
-        if kind == "send"
-        else {},
+        "WFWorkflowNoInputBehavior": {},
         "WFWorkflowInputContentItemClasses": CONTENT,
         "WFWorkflowImportQuestions": [],
         "WFWorkflowOutputContentItemClasses": [],

@@ -24,10 +24,16 @@ O [Tailscale mantém a VPN ativa por padrão](https://tailscale.com/docs/feature
 
 ## Atalhos e menu Compartilhar
 
+### Atualizar só o EPM Enviar
+
+Se a versão 3 já está configurada, escaneie o primeiro QR e faça apenas o passo 1 no Safari. Abra o download mais recente de **EPM Enviar** (versão 4) e escolha **Substituir**. Mantenha **EPM Receber** (versão 3) e o arquivo de configuração. Se usa a reserva do notebook, marque essa opção antes do download para manter o mesmo modo.
+
+O botão de execução e os dois toques leem a área de transferência explicitamente. Pelo menu Compartilhar o atalho envia o item escolhido. Se nada estiver copiado, o envio direto para com um aviso.
+
 ### Instalar pelo QR
 
 1. Com o PC desbloqueado, abra **Configurar iPhone** e leia o primeiro QR no Safari.
-2. Toque em **Instalar EPM Enviar**. Abra o arquivo em Downloads e escolha **Adicionar Atalho**. Volte à mesma aba e repita com **EPM Receber**. Preserve os nomes. Se já instalou a versão 3 no mesmo modo, pule esta etapa. Para atualizar versões anteriores, baixe novamente os dois arquivos, substitua os dois atalhos EPM e refaça a ativação. Não renomeie o arquivo de configuração. Evite duplicatas com sufixo numérico. Preserve os atalhos manuais.
+2. Toque em **Instalar EPM Enviar**. Abra o arquivo em Downloads e escolha **Adicionar Atalho**. Volte à mesma aba e repita com **EPM Receber**. Preserve os nomes. Para atualizar a partir das versões 1 e 2 ou trocar de modo, baixe os dois arquivos, substitua os dois atalhos EPM e refaça a ativação. Não renomeie o arquivo de configuração. Evite duplicatas com sufixo numérico. Preserve os atalhos manuais.
 3. Toque em **Configurar meus computadores**. O Safari abre [EPM Receber com um endereço temporário](https://support.apple.com/pt-br/guide/shortcuts/apd624386f42/9.0/ios/26). Confira o nome do seu PC antes de confirmar. Autorize o acesso solicitado. O código vale uma vez, no iPhone que abriu o QR, por até 10 minutos. Se expirar, reabra a tela no PC e escaneie novamente.
 4. Copie um texto no iPhone, execute **EPM Enviar** e cole no Windows. Copie outro texto no Windows, execute **EPM Receber** e cole no Notas. Teste também uma imagem e um documento.
 5. Após validar, abra [Ajustes → Acessibilidade → Toque → Tocar Atrás](https://support.apple.com/pt-br/111772). Associe dois toques a **EPM Enviar** e três a **EPM Receber**. Os atalhos antigos continuam disponíveis.

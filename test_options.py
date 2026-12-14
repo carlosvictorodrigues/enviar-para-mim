@@ -265,6 +265,64 @@ def test_iphone_profile():
             assert (kind + "Backup" in keys) == backup
 
 
+def test_send_sources():
+    # Executa os ramos do envio do plist após a validação do destino.
+    def send(steps, shared, clipboard):
+        variables = {"ExtensionInput": shared}
+        stack, posted = [], []
+        reads = 0
+
+        def resolve(ref):
+            return variables[ref.get("OutputUUID", ref["Type"])]
+
+        for op, p in steps:
+            if op == "conditional":
+                mode = p["WFControlFlowMode"]
+                if mode == 0:
+                    active = all(stack)
+                    if active:
+                        assert p["WFCondition"] in (100, 101)
+                        item = resolve(p["WFInput"]["Variable"]["Value"])
+                        active = bool(item) == (p["WFCondition"] == 100)
+                    stack.append(active)
+                elif mode == 1:
+                    stack[-1] = not stack[-1]
+                else:
+                    stack.pop()
+            elif all(stack):
+                if op == "getclipboard":
+                    reads += 1
+                    variables[p["UUID"]] = clipboard
+                elif op == "downloadurl":
+                    (field,) = p["WFFormValues"]["Value"]["WFDictionaryFieldValueItems"]
+                    assert (
+                        field["WFItemType"] == 5 and field["WFKey"]["Value"]["string"] == "item"
+                    )
+                    posted.append(resolve(field["WFValue"]["Value"]["Value"]))
+                    variables[p["UUID"]] = {"ok": True}
+                elif op == "getvalueforkey":
+                    variables[p["UUID"]] = resolve(p["WFInput"]["Value"])[p["WFDictionaryKey"]]
+                elif op == "exit":
+                    break
+        return reads, posted
+
+    for backup in (False, True):
+        shortcut = plistlib.loads(template("send", backup=backup))
+        assert not shortcut["WFWorkflowNoInputBehavior"]
+        steps = [
+            (
+                a["WFWorkflowActionIdentifier"].removeprefix("is.workflow.actions."),
+                a["WFWorkflowActionParameters"],
+            )
+            for a in shortcut["WFWorkflowActions"]
+        ]
+        steps = steps[next(i for i, (op, _) in enumerate(steps) if op == "url") + 1 :]
+        for value in ("Olá", b"\x89PNG", b"%PDF"):
+            assert send(steps, value, "anterior") == (0, [value])
+            assert send(steps, None, value) == (1, [value])
+        assert send(steps, None, None) == (1, [])
+
+
 def test_iphone_urls():
     # Reproduz o preenchimento de campos de texto do Atalhos com variáveis de ações.
     def expand(field, outputs):
@@ -275,7 +333,7 @@ def test_iphone_urls():
         assert ref["Type"] == "ActionOutput"
         return outputs[ref["OutputUUID"]]
 
-    for kind, paths in (("send", ["s"]), ("read", ["activate", "c"])):
+    for kind, paths in (("send", ["s", "s"]), ("read", ["activate", "c"])):
         outputs, requests, hosts = {}, [], []
         for action in plistlib.loads(template(kind))["WFWorkflowActions"]:
             op = action["WFWorkflowActionIdentifier"].removeprefix("is.workflow.actions.")
@@ -306,9 +364,9 @@ async def test_install_and_activate(tmp_path):
     s.phones["192.0.2.2"] = "other"
     async with TestClient(TestServer(s.app)) as c:
         for name, digest in {
-            "EPM Enviar.shortcut?v=3": "46905a4079558ff42d5ed6909b93b01c8edbc4c130e6afc0036dff3038f0d221",
+            "EPM Enviar.shortcut?v=4": "4cc0fb07ed04c0abee7dba72b787e176b291d85b897cb89e5a110bc1a07f29d6",
             "EPM Receber.shortcut?v=3": "e4cfa9061aad46acf23919527dbe42a58028e84a4ac1c9ba30aaef4f4827e17d",
-            "EPM Enviar.shortcut?v=3&reserve=1": "df512a3961baa49ffc83c8e55034756100fcd4c183350b09384ce16542353bfd",
+            "EPM Enviar.shortcut?v=4&reserve=1": "ceca9008b9c64346eb211e43ce90b006417ef1b04c17566f3f0e06c96668001b",
             "EPM Receber.shortcut?v=3&reserve=1": "638b154742ef7af6a79fd83b36d221ded9289ec110ac98f857627472c8c40368",
         }.items():
             r = await c.get("/install/" + name, headers=phone)

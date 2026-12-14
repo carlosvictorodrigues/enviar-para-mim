@@ -11,6 +11,7 @@ multidict==7.2.1
 packaging==26.4
 pefile==2024.8.26
 pillow==13.0.0
+pillow-heif==1.9.0
 pluggy==1.7.0
 propcache==0.5.4
 pygments==2.21.0

@@ -4,8 +4,9 @@ Envie textos, imagens e arquivos entre o iPhone e um PC Windows. Abra o históri
 
 ## No dia a dia
 
-- **iPhone para PC**. Cole um texto e toque em **Enviar**. Use **Ctrl + V** no computador. A opção **Arquivos** envia fotos e documentos. O painel também aceita imagens coladas quando o navegador fornece a imagem.
-- **PC para iPhone**. Selecione um texto no Windows e pressione **Ctrl + Alt + C** uma vez. O atalho copia a seleção e a envia. Use o toque triplo configurado para **Receber do PC** e cole. Para enviar uma imagem ou arquivo já copiado, use **Enviar o que já copiei** no menu da bandeja. Outra opção é abrir o painel no iPhone e tocar em **Copiar** ou **Baixar**. A página aberta consulta as novidades automaticamente.
+- **Dois toques no iPhone** enviam o que você copiou para o PC e para o histórico. Use **Ctrl + V** em um editor, em um aplicativo de imagens ou numa pasta do Explorador.
+- **Três toques no iPhone** buscam o que está copiado no PC desbloqueado naquele momento. Use **Ctrl + C** para texto ou arquivos e **Win + Shift + S** para um print. Cole no iPhone. Selecione uma pasta do app Arquivos para colar documentos. Vários arquivos locais copiados juntos no Windows chegam em um ZIP. Pastas precisam ser compactadas primeiro.
+- **Ctrl + Alt + C** no PC copia a seleção de texto e também a salva no histórico. Para guardar uma imagem ou um arquivo que já está copiado, use **Enviar o que já copiei** no menu da bandeja.
 - **Painel**. Cole uma ou mais imagens, remova as que quiser e pressione **Ctrl + Enter** ou **Enviar**. Imagem e texto aparecem como itens separados. Para ver uma imagem maior, toque na miniatura. A prévia automática cobre formatos comuns de até 8 MiB. Use **Baixar** para obter o arquivo original recebido pelo app.
 - **Explorador do Windows**. Selecione arquivos, clique com o botão direito e escolha **Enviar para → Enviar para mim**. No Windows 11, talvez seja necessário abrir **Mostrar mais opções**.
 - Fechar a aba mantém o receptor na bandeja. **Sair** no menu do ícone encerra o receptor. O computador de destino precisa estar ligado, conectado e com o usuário logado.
@@ -21,19 +22,34 @@ Envie textos, imagens e arquivos entre o iPhone e um PC Windows. Abra o históri
 
 O [Tailscale mantém a VPN ativa por padrão](https://tailscale.com/docs/features/client/ios-vpn-on-demand) enquanto estiver ligado. Se você tiver regras personalizadas, confira **Perfil → VPN On Demand** e use **Always** em Wi-Fi e Cellular para conexão contínua. Não abra portas no roteador. Não use Funnel.
 
-## Texto do WhatsApp com dois toques
+## Atualizar os atalhos do iPhone
 
-Para pular a abertura do painel, expanda **Enviar texto com dois toques no iPhone** em **Configurar iPhone**. O segundo QR tem um endereço de envio individual. Copie o link e siga as instruções na tela para criar o atalho no iOS. A ação **Obter Conteúdo de URL** usa POST, com o campo de texto JSON chamado `texto` preenchido pela variável **Área de Transferência**.
+No Windows, abra **Enviar para mim → Configurar iPhone**. Há duas seções com os QR codes privados. Mantenha o dedo sobre o link na câmera para copiá-lo com o início `http://`. No iPhone, toque nos três pontinhos de cada atalho para editar. Preserve os gestos já configurados.
 
-Execute uma vez para conceder as permissões. Em **Ajustes → Acessibilidade → Toque → Tocar Atrás → Toque Duplo**, escolha o atalho. Depois, copie a mensagem no WhatsApp, toque duas vezes nas costas do aparelho e cole no PC. O terceiro QR serve para buscar o último texto que aquele PC enviou. Depois de configurar o atalho **Receber do PC**, escolha-o em **Ajustes → Acessibilidade → Toque → Tocar Atrás → Toque Triplo**.
+### Três toques para receber do PC
+
+1. Em **Receber do PC**, substitua o endereço da ação **URL** pelo link do QR da seção **Três toques**. O novo caminho contém `/c/`. O antigo, com `/r/`, continua restrito ao último texto enviado pelo PC.
+2. Mantenha **Obter Conteúdo de URL** em **GET**. Remova a ação amarela **Obter Texto**.
+3. Na ação **Copiar para Área de Transferência**, escolha a variável **Conteúdos do URL** da ação verde. Mantenha o tipo original.
+4. Faça uma captura no PC, toque em ▶ no iPhone e autorize a conexão. Cole no Notas.
+
+### Dois toques para enviar ao PC
+
+1. Mantenha **Obter Área de Transferência**, **URL** com o link de envio `/s/` e **Obter Conteúdo de URL** com **POST**.
+2. Mude **Pedir Corpo** de **JSON** para **Formulário**. Apague o campo antigo se ainda aparecer. Escolha **Adicionar novo campo → Arquivo**.
+3. Digite `item` em minúsculas na chave. Para o valor escolha a variável **Área de Transferência** da primeira ação. Use esse mesmo campo para texto, imagem e documento.
+4. Copie uma foto e toque em ▶. Autorize o envio e cole no Paint. Repita com um texto e um documento.
+
+Na primeira configuração, crie os dois atalhos com essas ações e associe cada um em **Ajustes → Acessibilidade → Toque → Tocar Atrás**. Mantenha o Tailscale conectado e o receptor aberto na bandeja.
 
 ## Acesso e privacidade
 
+- O toque triplo lê a área de transferência atual do Windows sob demanda, sem gravá-la no histórico do aplicativo. O link é específico do dispositivo iOS. Evite usar o gesto com senhas copiadas. Para bloquear a leitura, desmarque **Permitir toque triplo** no menu do ícone. O PC bloqueado também impede a leitura.
 - Só envie conteúdo que pretende guardar. Textos ficam no histórico, inclusive no Drive quando configurado. O Drive recebe os itens sem criptografia adicional do aplicativo. O histórico não expira automaticamente. Excluir na interface propaga a exclusão aos outros PCs sincronizados. A lixeira e as versões do Drive podem reter cópias.
-- O aplicativo aceita apenas envios explícitos. O atalho depende da função de cópia do programa ativo. Alguns editores copiam a linha inteira se nada estiver selecionado, por isso selecione o trecho antes de enviar. Texto recebido do iPhone substitui a área de transferência do Windows. Não abra arquivos desconhecidos. Para conteúdo sensível, considere também o histórico da área de transferência do Windows.
+- O aplicativo aceita apenas envios explícitos. O atalho depende da função de cópia do programa ativo. Alguns editores copiam a linha inteira se nada estiver selecionado, por isso selecione o trecho antes de enviar. O conteúdo enviado com dois toques substitui a área de transferência do Windows. Não abra arquivos desconhecidos. Para conteúdo sensível, considere também o histórico da área de transferência do Windows.
 - A interface local usa a porta 41854 em loopback. O acesso remoto usa [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) na porta 41853, com HTTP dentro do túnel criptografado do Tailscale. O aplicativo confere o endereço de origem de dispositivos iOS da mesma conta e chaves privadas distintas para painel, envio e recebimento. A URL de cada atalho contém uma chave. Não envie URLs, QR codes ou capturas da configuração a outras pessoas.
 - Para invalidar todos os QR codes, encerre o aplicativo e renomeie `%LOCALAPPDATA%\EnviarParaMim\acesso.bin` antes de reabri-lo. Os códigos são protegidos no Windows com DPAPI. O navegador mantém a chave do painel no armazenamento local do site.
-- O limite por texto é de 1 MiB. Os arquivos dependem do espaço disponível, da rede e da memória do navegador ao baixar. Para arquivos muito grandes, prefira [Taildrop](https://tailscale.com/docs/features/taildrop) ou o Drive. Se o PC estiver desligado, salve o arquivo diretamente no Drive fora da pasta gerenciada ou use o painel de um PC ligado.
+- Os arquivos recebidos com dois toques também ficam em uma cópia local para permitir colar no Windows. Imagens de até 40 megapixels em formatos compatíveis ficam disponíveis para colar em editores. As demais ficam disponíveis como arquivo. O limite por texto é de 1 MiB. Os arquivos dependem do espaço disponível, da rede e da memória do navegador ao baixar. Para arquivos muito grandes, prefira [Taildrop](https://tailscale.com/docs/features/taildrop) ou o Drive. Se o PC estiver desligado, salve o arquivo diretamente no Drive fora da pasta gerenciada ou use o painel de um PC ligado.
 
 ## Inicialização e remoção
 

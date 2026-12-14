@@ -5,18 +5,21 @@ import io
 import secrets
 import shutil
 import socket
+import tempfile
 import urllib.parse
 from pathlib import Path
 
 import qrcode
 from aiohttp import web
 
+import transfer
 from store import LIMIT, Store
 
 LOCAL = "127.0.0.1:41854"
 PORT = 41853
 ASSETS = Path(__file__).resolve().parent
 OK = {"ok": True}
+IS_LOCAL = web.RequestKey("local", bool)
 
 
 def qr(s):
@@ -30,7 +33,7 @@ def eq(a, b):
 
 
 class Service:
-    def __init__(self, home, drive, keys, copy, notify):
+    def __init__(self, home, drive, keys, copy, notify, read_clip=None, copy_files=None):
         self.home = home
         self.store = Store(home / "pendentes", drive)
         self.keys = keys
@@ -38,7 +41,11 @@ class Service:
         self.notify = notify
         self.device = socket.gethostname()
         self.remote = ""
-        self.phones = set()
+        self.phones = {}
+        self.read_clip = read_clip
+        self.copy_files = copy_files
+        self.paused = home / "pausado"
+        self.reading = asyncio.Lock()
         self.active = 0
 
         self.app = web.Application(middlewares=[self.guard], client_max_size=LIMIT * 6 + 4096)
@@ -50,12 +57,20 @@ class Service:
                 web.post("/text", self.text),
                 web.post("/s/{key}", self.shortcut),
                 web.get("/r/{key}", self.receive),
+                web.get("/c/{key}", self.current, allow_head=False),
                 web.post("/file", self.upload),
                 web.get("/file/{id}", self.download),
                 web.post("/copy/{id}", self.copy_item),
                 web.delete("/item/{id}", self.delete),
             ]
         )
+
+    def live_key(self, node):
+        # A chave antiga do histórico nunca dá acesso à área de transferência.
+        digest = hmac.digest(
+            self.keys["local"].encode(), ("clipboard-v1:" + node).encode(), "sha256"
+        )
+        return base64.urlsafe_b64encode(digest).decode().rstrip("=")
 
     @web.middleware
     async def guard(self, req, handler):
@@ -69,10 +84,21 @@ class Service:
         local = host == LOCAL and "X-Forwarded-For" not in req.headers
         if not local and not (self.remote and host == self.remote and peer in self.phones):
             return error(403, "Aparelho não autorizado.")
-        req["local"] = local
+        req[IS_LOCAL] = local
         if req.headers.get("Origin") not in (None, "http://" + host):
             return error(403, "Origem não permitida.")
-        if req.path.startswith(("/s/", "/r/")):
+        if req.path.startswith("/c/"):
+            node = self.phones.get(peer) if not local else None
+            if (
+                not node
+                or self.read_clip is None
+                or self.paused.exists()
+                or not eq(req.match_info.get("key", ""), self.live_key(node))
+                or req.headers.get("Sec-Fetch-Mode") == "navigate"
+                or "prefetch" in req.headers.get("Purpose", "").lower()
+            ):
+                return error(403, "Recebimento indisponível.")
+        elif req.path.startswith(("/s/", "/r/")):
             if local or not eq(
                 req.match_info.get("key", ""),
                 self.keys["push" if req.path.startswith("/s/") else "pull"],
@@ -87,6 +113,8 @@ class Service:
             return error(403, "Abra no computador.")
         try:
             resp = await handler(req)
+        except PermissionError:
+            return error(403, "Conteúdo protegido ou sessão bloqueada.")
         except KeyError:
             return error(404, "Item não disponível.")
         except (ValueError, UnicodeError):
@@ -95,6 +123,8 @@ class Service:
             return error(e.status, "Pedido recusado.")
         except Exception:
             return error(503, "Não foi possível concluir. Confira o espaço e tente de novo.")
+        if resp.prepared:
+            return resp
         resp.headers["Cache-Control"] = "no-store"
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["Referrer-Policy"] = "no-referrer"
@@ -110,13 +140,13 @@ class Service:
         )
 
     async def api(self, req):
-        revision = f"{self.store.version}-{int(self.store.online)}-{int(bool(self.remote and self.phones))}-{int(req['local'])}"
+        revision = f"{self.store.version}-{int(self.store.online)}-{int(bool(self.remote and self.phones))}-{int(req[IS_LOCAL])}"
         if req.query.get("rev") == revision:
             return web.Response(status=204)
         return web.json_response(
             {
                 "revision": revision,
-                "local": req["local"],
+                "local": req[IS_LOCAL],
                 "device": self.device,
                 "drive": self.store.online,
                 "remote": bool(self.remote and self.phones),
@@ -135,9 +165,18 @@ class Service:
         for name, value in [
             ("panel", url + "/#k=" + self.keys["mobile"]),
             ("push", url + "/s/" + self.keys["push"]),
-            ("pull", url + "/r/" + self.keys["pull"]),
         ]:
             html = html.replace("@" + name + "@", qr(value))
+        nodes = sorted(set(self.phones.values()))
+        codes = "".join(
+            '<figure><img alt="Receber do PC" src="'
+            + qr(url + "/c/" + self.live_key(node))
+            + '">'
+            + (f"<figcaption>Dispositivo {i + 1}</figcaption>" if len(nodes) > 1 else "")
+            + "</figure>"
+            for i, node in enumerate(nodes)
+        )
+        html = html.replace("@live@", codes)
         return web.Response(text=html, content_type="text/html")
 
     async def send_text(self, local, value):
@@ -157,20 +196,60 @@ class Service:
         return web.json_response(OK)
 
     async def text(self, req):
-        return await self.send_text(req["local"], await req.text())
+        return await self.send_text(req[IS_LOCAL], await req.text())
 
     async def shortcut(self, req):
         if req.content_type == "application/json":
             j = await req.json()
             value = j.get("texto") if isinstance(j, dict) else None
-        elif req.content_type in (
-            "multipart/form-data",
-            "application/x-www-form-urlencoded",
-        ):
-            value = (await req.post()).get("texto")
+        elif req.content_type == "multipart/form-data":
+            return await self.from_phone(req)
+        elif req.content_type == "application/x-www-form-urlencoded":
+            form = await req.post()
+            value = form.get("texto") or form.get("item")
         else:
             value = await req.text()
         return await self.send_text(False, value)
+
+    async def from_phone(self, req):
+        if self.active >= 3:
+            raise web.HTTPTooManyRequests()
+        self.active += 1
+        try:
+            with tempfile.TemporaryDirectory(dir=self.home) as folder:
+                items = await transfer.read_parts(req, Path(folder))
+                if len(items) == 1 and items[0][1] is None:
+                    return await self.send_text(False, items[0][0])
+                if any(path is None for _, path in items) or not self.copy_files:
+                    raise ValueError()
+                paths = []
+                for name, path in items:
+                    key = await asyncio.to_thread(
+                        self.store.add, "iPhone", file=path, name=name, pin=True
+                    )
+                    paths.append(self.home / "copias" / key / name)
+                try:
+                    await asyncio.to_thread(self.copy_files, paths)
+                except Exception:
+                    self.notify("Recebido no histórico. Não consegui copiar para o Windows.")
+                    return web.json_response(
+                        {"error": "Recebido somente no histórico."}, status=409
+                    )
+                self.notify("Recebido do iPhone. Use Ctrl + V.")
+                return web.json_response(OK)
+        finally:
+            self.active -= 1
+
+    async def current(self, req):
+        if self.reading.locked():
+            raise web.HTTPTooManyRequests()
+        async with self.reading:
+            clip = await asyncio.to_thread(self.read_clip)
+            if not clip.text and not clip.png and not clip.files:
+                self.notify("Copie um texto, uma imagem ou um arquivo antes dos três toques.")
+                return web.Response(status=204)
+            self.notify("O iPhone solicitou o conteúdo copiado neste PC.")
+            return await transfer.reply(req, clip, self.home)
 
     async def receive(self, req):
         for r in self.store.all():
@@ -204,7 +283,7 @@ class Service:
                         count = 0
                     count += len(b)
                     await asyncio.to_thread(f.write, b)
-            await self.file_in(req["local"], tmp, name)
+            await self.file_in(req[IS_LOCAL], tmp, name)
             return web.json_response(OK)
         finally:
             self.active -= 1
@@ -228,7 +307,8 @@ class Service:
         if p:
             target = self.home / "copias" / r["id"] / p.name
             target.parent.mkdir(parents=True, exist_ok=True)
-            await asyncio.to_thread(shutil.copyfile, p, target)
+            if not target.exists():
+                await asyncio.to_thread(shutil.copyfile, p, target)
             p = target
         self.copy(r.get("text"), p)
         return web.json_response(OK)

@@ -57,7 +57,7 @@ async def bench(home):
             async with http.get(url + "/api", headers=headers) as r:
                 print("Windows sem autorização de aparelho", r.status)
                 assert r.status == 403
-            s.phones = ids
+            s.phones = {ip: "loopback" for ip in ids}
             async with http.get(url + "/api") as r:
                 assert r.status == 401
             ms = []

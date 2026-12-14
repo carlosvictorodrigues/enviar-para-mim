@@ -27,7 +27,7 @@ async def client(tmp_path):
         lambda msg: None,
     )
     s.remote = PHONE["Host"]
-    s.phones = {PHONE["X-Forwarded-For"]}
+    s.phones = {PHONE["X-Forwarded-For"]: "one"}
     async with TestClient(TestServer(s.app)) as conn:
         yield conn, copied
 
@@ -174,3 +174,146 @@ def _test_selection():
                 assert len(s.store.all()) == 2
     finally:
         g.DestroyWindow(edit)
+
+
+def test_gestos_windows(tmp_path):
+    import subprocess
+    import sys
+
+    if sys.platform != "win32":
+        pytest.skip("Área de transferência do Windows")
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from medir import isolate; isolate(); "
+            "from test_envio import _gestos; import asyncio; asyncio.run(_gestos())",
+        ],
+        check=True,
+        timeout=45,
+        env=dict(os.environ, EPM_TEST_HOME=str(tmp_path)),
+    )
+
+
+async def _gestos():
+    import io
+    import zipfile
+    from pathlib import Path
+    from unittest.mock import patch
+
+    from aiohttp import FormData
+    from PIL import Image
+
+    import desktop as ds
+    import winclip as cl
+
+    home = Path(os.environ["EPM_TEST_HOME"])
+    keys = {k: k + "-test" for k in ("local", "mobile", "push", "pull")}
+    s = Service(
+        home, home / "drive", keys, ds.copy, lambda _: None, cl.read_clip, cl.copy_files
+    )
+    s.remote = PHONE["Host"]
+    s.phones = {PHONE["X-Forwarded-For"]: "one", "192.0.2.6": "two"}
+    h = {k: v for k, v in PHONE.items() if k != "Authorization"}
+    url = "/c/" + s.live_key("one")
+    async with TestClient(TestServer(s.app)) as c:
+
+        async def get():
+            return await c.get(url, headers=h)
+
+        async def post(data):
+            res = await c.post("/s/push-test", headers=h, data=data)
+            assert res.status == 200, (res.status, await res.text())
+
+        def write(fmt, data):
+            cl.open_clip()
+            try:
+                cl.cb.EmptyClipboard()
+                cl.cb.SetClipboardData(fmt, data)
+            finally:
+                cl.cb.CloseClipboard()
+
+        with patch.object(cl, "unlocked", return_value=False):
+            assert (await get()).status == 403
+        with patch.object(cl, "unlocked", return_value=True):
+            assert (await c.get("/c/pull-test", headers=h)).status == 403
+            assert (
+                await c.get(url, headers=h | {"X-Forwarded-For": "192.0.2.6"})
+            ).status == 403
+            s.paused.touch()
+            assert (await get()).status == 403
+            s.paused.unlink()
+            s.store.add(s.device, text="antigo")
+            await post({"item": "Ação 📱 e texto"})
+            assert await (await get()).text() == "Ação 📱 e texto"
+            form = FormData()
+            form.add_field("item", "Teste do iPhone".encode(), filename="Clipboard")
+            await post(form)
+            assert await (await get()).text() == "Teste do iPhone"
+            img = Image.new("RGB", (64, 32), (12, 100, 235))
+            bmp = io.BytesIO()
+            img.save(bmp, "BMP")
+            write(cl.wc.CF_DIB, bmp.getvalue()[14:])
+            r = await get()
+            assert (
+                r.content_type == "image/png"
+                and Image.open(io.BytesIO(await r.read())).tobytes() == img.tobytes()
+            )
+            png = io.BytesIO()
+            img.save(png, "PNG")
+            write(cl.PNG, png.getvalue())
+            assert await (await get()).read() == png.getvalue()
+            form = FormData()
+            form.add_field("item", png.getvalue(), filename="Clipboard")
+            await post(form)
+            result = await get()
+            assert result.content_type == "image/png" and await result.read() == png.getvalue()
+            for fmt, ext, media in [
+                ("PNG", "png", "image/png"),
+                ("JPEG", "jpg", "image/jpeg"),
+                ("HEIF", "heic", "image/heic"),
+            ]:
+                buf = io.BytesIO()
+                img.save(buf, fmt)
+                form = FormData()
+                form.add_field(
+                    "item", buf.getvalue(), filename="ação." + ext, content_type=media
+                )
+                await post(form)
+                cl.open_clip()
+                try:
+                    assert cl.cb.IsClipboardFormatAvailable(cl.wc.CF_DIB)
+                    assert cl.cb.IsClipboardFormatAvailable(cl.PNG)
+                    copied = Path(cl.cb.GetClipboardData(cl.wc.CF_HDROP)[0])
+                finally:
+                    cl.cb.CloseClipboard()
+                s.store.sync()
+                assert copied.name == "ação." + ext and copied.read_bytes() == buf.getvalue()
+                result = await get()
+                assert result.content_type == media and await result.read() == buf.getvalue()
+            form = FormData()
+            form.add_field("item", b"documento", filename="LEIAME")
+            await post(form)
+            result = await get()
+            assert "LEIAME" in result.headers["Content-Disposition"]
+            assert await result.read() == b"documento"
+            raw = os.urandom(8 * 1024 * 1024)
+            form = FormData()
+            form.add_field("item", raw, filename="contrato.pdf", content_type="application/pdf")
+            await post(form)
+            r = await get()
+            assert r.content_type == "application/pdf" and await r.read() == raw
+            form = FormData()
+            for b in (b"abc", b"xyz"):
+                form.add_field("item", b, filename="arquivo.bin")
+            await post(form)
+            z = zipfile.ZipFile(io.BytesIO(await (await get()).read()))
+            assert [z.read(name) for name in z.namelist()] == [b"abc", b"xyz"]
+            # A marca de conteúdo excluído usa um DWORD do Windows.
+            write(cl.EXCLUDED, bytes(4))
+            assert (await get()).status == 403
+            cl.open_clip()
+            cl.cb.EmptyClipboard()
+            cl.cb.CloseClipboard()
+            assert (await get()).status == 204
+            assert await (await c.get("/r/pull-test", headers=h)).text() == "antigo"

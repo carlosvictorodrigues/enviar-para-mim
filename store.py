@@ -93,7 +93,7 @@ class Store:
             except (OSError, ValueError, TypeError):
                 continue
 
-    def add(self, source, text=None, file=None, name=None):
+    def add(self, source, text=None, file=None, name=None, pin=False):
         key = uuid.uuid4().hex
         d = self.root / key
         d.mkdir()
@@ -108,6 +108,14 @@ class Store:
             (d / "arquivo").mkdir()
             file.replace(d / "arquivo" / name)
             r.update(kind="file", name=name, size=(d / "arquivo" / name).stat().st_size)
+            if pin:
+                # Caminho estável no CF_HDROP mesmo quando o histórico migra para o Drive.
+                dest = self.root.parent / "copias" / key / name
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    dest.hardlink_to(d / "arquivo" / name)
+                except OSError:
+                    shutil.copyfile(d / "arquivo" / name, dest)
         write(d / "item.json", r)
         with self.lock:
             self.items[key] = (r, d)

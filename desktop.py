@@ -4,7 +4,6 @@ import json
 import os
 import secrets
 import shutil
-import struct
 import subprocess
 import sys
 import tempfile
@@ -25,6 +24,7 @@ from PIL import Image, ImageDraw, ImageGrab
 
 from core import LOCAL, PORT, Service
 from selection import selected_text
+from winclip import copy_files, open_clip, read_clip
 
 TITLE = "Enviar para mim"
 HOME = Path(os.environ["LOCALAPPDATA"]) / "EnviarParaMim"
@@ -61,28 +61,13 @@ def badge():
     return im
 
 
-def open_clip():
-    for i in range(12):
-        try:
-            cb.OpenClipboard()
-            return
-        except Exception:
-            if i == 11:
-                raise
-            time.sleep(0.015)
-
-
 def copy(value, path):
+    if path:
+        return copy_files([path])
     open_clip()
     try:
         cb.EmptyClipboard()
-        if path:
-            data = struct.pack("<IiiII", 20, 0, 0, 0, 1) + (str(path) + "\0\0").encode(
-                "utf-16le"
-            )
-            cb.SetClipboardData(wc.CF_HDROP, data)
-        else:
-            cb.SetClipboardText(value, wc.CF_UNICODETEXT)
+        cb.SetClipboardText(value, wc.CF_UNICODETEXT)
     finally:
         cb.CloseClipboard()
 
@@ -190,7 +175,7 @@ def net_status():
     if data["BackendState"] != "Running" or not me.get("DNSName"):
         raise ValueError()
     ios = {
-        addr
+        addr: p["ID"]
         for p in (data.get("Peer") or {}).values()
         if p.get("UserID") == me["UserID"] and p.get("OS") == "iOS"
         for addr in p["TailscaleIPs"]
@@ -222,7 +207,7 @@ def network(s, stop):
                 s.remote = host if child.poll() is None else ""
             except Exception:
                 s.remote = ""
-                s.phones = set()
+                s.phones = {}
             stop.wait(10 if s.remote else 4)
     finally:
         if child and child.poll() is None:
@@ -282,7 +267,7 @@ def main():
         except Exception:
             pass
 
-    s = Service(HOME, drive(), auth, copy, notify)
+    s = Service(HOME, drive(), auth, copy, notify, read_clip, copy_files)
     loop.run_until_complete(s.start())
     launch(loop.run_forever)
     launch(s.store.worker)
@@ -301,6 +286,13 @@ def main():
                 time.sleep(0.1)
             panel(auth, "--setup" in args)
 
+    def toggle_read(icon, item):
+        if s.paused.exists():
+            s.paused.unlink()
+        else:
+            s.paused.touch()
+        icon.update_menu()
+
     item = pystray.MenuItem
     icon = pystray.Icon(
         "EnviarParaMim",
@@ -309,6 +301,7 @@ def main():
         menu=pystray.Menu(
             item("Abrir histórico", lambda: panel(auth), default=True),
             item("Enviar o que já copiei", lambda: launch(send_clip, s)),
+            item("Permitir toque triplo", toggle_read, checked=lambda _: not s.paused.exists()),
             item("Configurar iPhone", lambda: panel(auth, True)),
             item("Sair", lambda: icon.stop()),
         ),
